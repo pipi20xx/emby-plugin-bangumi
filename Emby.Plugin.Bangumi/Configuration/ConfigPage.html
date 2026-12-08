@@ -181,23 +181,33 @@
                     <label class="inputLabel inputLabelUnfocused" for="ProxyServerUrl">HTTP 代理服务器地址</label>
                     <input class="emby-input" id="ProxyServerUrl" type="url" placeholder="http://127.0.0.1:7890" />
                     <div class="fieldDescription">
-                        留空时不启用代理（也不使用系统代理或环境变量）。填写并保存后，插件的元数据、OAuth 授权与令牌刷新等请求会通过该代理发送。
-                        注意：封面图片由 Emby 核心直接下载，不经过此代理；若图片加载失败请使用下面的「图片反代地址」。
+                        留空 = 不启用内置代理（也不使用系统代理或环境变量）。填写并保存后，插件自身发出的请求都会走该代理：
+                        元数据搜索/获取、OAuth 授权、令牌刷新，以及<strong>封面图片下载</strong>（图片由插件自己下载，见下方说明）。
+                        示例：http://127.0.0.1:7890
                     </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="ImageProxyUrl">图片反代地址</label>
                     <input class="emby-input" id="ImageProxyUrl" type="url" placeholder="https://img.example.com" />
                     <div class="fieldDescription">
-                        用于替换封面图片域名 lain.bgm.tv。图片由 Emby 核心直接下载，内置 HTTP 代理无法覆盖；
-                        在此填写一个能访问 Bangumi 图片的反向代理地址（保持 /pic/... 路径可反代），留空则使用原始地址。
+                        可选。用于把封面图片域名 <code>lain.bgm.tv</code> 替换成一个能访问 Bangumi 图片的反向代理地址。
+                        当不用 HTTP 代理、或代理访问不到图片时使用；保持 <code>/pic/...</code> 路径可反代即可（支持带前缀路径与端口）。
+                        留空则使用原始图片地址。已存库的旧封面地址会在 Emby 启动时自动迁移到此地址，也可手动「替换所有图片」。
                         示例：https://img.example.com
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <div class="fieldDescription">
+                        <strong>图片下载说明：</strong><br />
+                        · 封面图片由插件自己下载（不再走 Emby 核心的下载通道），因此会使用上面的「HTTP 代理」；若填写了「图片反代地址」，则改为从反代地址下载。<br />
+                        · 新添加或重新抓取的条目自动生效；<strong>已有封面的旧条目需执行一次「刷新元数据 → 替换所有图片」</strong>才会切换。<br />
+                        · 图片提供器已改为动态下载，Emby 的「识别 → 远程图片」列表不再显示 Bangumi 图片（不影响自动刮削的封面，搜索结果缩略图仍会显示）。
                     </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="BaseServerUrl">Bangumi API 地址</label>
                     <input class="emby-input" id="BaseServerUrl" type="url" />
-                    <div class="fieldDescription">官方 API 部署在海外，请确保 Emby 上能够稳定访问或配置反代站点。</div>
+                    <div class="fieldDescription">官方 API 部署在海外，请确保 Emby 上能够稳定访问或配置反代站点（请求会走上面的 HTTP 代理，如有配置）。</div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="BaseWebsiteUrl">Bangumi 官网地址</label>
