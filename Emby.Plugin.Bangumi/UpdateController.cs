@@ -25,11 +25,14 @@ public class UpdateApplyRequest : IReturnVoid
 }
 
 /// <summary>
-/// 插件在线更新：读 GitHub 仓库 pipi20xx/emby-plugin-bangumi 的 releases/&lt;版本&gt;/ 目录取最新版本，
-/// 下载对应 DLL 覆盖当前插件文件（重启 Emby 生效）。网络请求走插件自己的 HttpClient（受 ProxyServerUrl 影响）。
+/// 插件在线更新。
 ///
-/// 注意：这里手动把结果 JSON 写进 <see cref="IRequest.Response"/>，不依赖 ServiceStack 对自定义返回类型的序列化，
-/// 避免出现“空响应体 / Unexpected end of JSON input”的问题。
+/// 版本来源优先级：
+/// 1. 仓库根目录的 <c>version.json</c>（raw.githubusercontent.com 读取，**不受 GitHub API 速率限制**，无需 Token）；
+/// 2. 回退到 GitHub API 的 releases 目录（可用配置里的 GitHub Token 提高限额）。
+///
+/// 下载对应 DLL 覆盖当前插件文件（重启 Emby 生效），所有网络请求走插件自己的 HttpClient（受 ProxyServerUrl 影响）。
+/// 结果手动写成 JSON，避免出现空响应体 / Unexpected end of JSON input。
 /// </summary>
 [Unauthenticated]
 public class UpdateController(ILogger log) : IService, IRequiresRequest
@@ -43,25 +46,25 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     public async Task Get(UpdateCheckRequest request)
     {
         var current = GetCurrentVersion();
-        string? latestName = null;
-        var hasUpdate = false;
+        string? latestVersion = null;
         string? downloadUrl = null;
+        var hasUpdate = false;
         string? error = null;
 
         if (request.remote)
         {
             try
             {
-                var (latest, name) = await GetLatestVersion();
-                if (latest is null || string.IsNullOrEmpty(name))
+                var (latest, url) = await GetLatestVersion();
+                if (latest is null || string.IsNullOrEmpty(url))
                 {
                     error = "无法获取远程版本（网络或代理不可用）";
                 }
                 else
                 {
-                    latestName = name;
+                    latestVersion = latest.ToString();
+                    downloadUrl = url;
                     hasUpdate = latest > current;
-                    downloadUrl = BuildDownloadUrl(name);
                 }
             }
             catch (Exception ex)
@@ -74,7 +77,7 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         await WriteJson(new
         {
             CurrentVersion = current.ToString(),
-            LatestVersion = latestName,
+            LatestVersion = latestVersion,
             HasUpdate = hasUpdate,
             DownloadUrl = downloadUrl,
             Error = error
@@ -89,8 +92,8 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         try
         {
             var current = GetCurrentVersion();
-            var (latest, latestName) = await GetLatestVersion();
-            if (latest is null || string.IsNullOrEmpty(latestName))
+            var (latest, downloadUrl) = await GetLatestVersion();
+            if (latest is null || string.IsNullOrEmpty(downloadUrl))
             {
                 message = "无法获取远程版本（网络或代理不可用）";
             }
@@ -100,7 +103,6 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
             }
             else
             {
-                var downloadUrl = BuildDownloadUrl(latestName);
                 byte[] bytes;
                 using (var client = CreateUpdateHttpClient(TimeSpan.FromMinutes(5)))
                 {
@@ -134,9 +136,9 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
                         }
 
                         File.Move(temp, target, true);
-                        log.Info($"Bangumi 插件已更新到 {latestName}，等待重启 Emby 生效。");
+                        log.Info($"Bangumi 插件已更新到 {latest}，等待重启 Emby 生效。");
                         success = true;
-                        version = latestName;
+                        version = latest.ToString();
                         message = "已下载并替换插件，请重启 Emby 生效";
                     }
                 }
@@ -166,26 +168,50 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         return Plugin.Instance?.Version ?? new Version(0, 0, 0, 0);
     }
 
-    private static string BuildDownloadUrl(string versionName)
+    private static string RawUrl(string relativePath)
     {
-        return $"https://raw.githubusercontent.com/{Repo}/{Branch}/releases/{versionName}/{DllName}";
+        return $"https://raw.githubusercontent.com/{Repo}/{Branch}/{relativePath.TrimStart('/')}";
     }
 
-    private static async Task<(Version? Version, string? Name)> GetLatestVersion()
+    private static async Task<(Version? Version, string? DownloadUrl)> GetLatestVersion()
     {
+        // 1) 优先读 version.json（raw，无速率限制）
+        try
+        {
+            using var manifestClient = CreateUpdateHttpClient(TimeSpan.FromSeconds(30));
+            var manifestJson = await manifestClient.GetStringAsync(RawUrl("version.json"));
+            using var doc = JsonDocument.Parse(manifestJson);
+            var root = doc.RootElement;
+            var verStr = root.TryGetProperty("version", out var vEl) ? vEl.GetString() : null;
+            var dllPath = root.TryGetProperty("dll", out var dEl) ? dEl.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(verStr) && Version.TryParse(verStr, out var ver))
+            {
+                dllPath = string.IsNullOrWhiteSpace(dllPath) ? $"releases/{verStr}/{DllName}" : dllPath;
+                return (ver, RawUrl(dllPath));
+            }
+        }
+        catch
+        {
+            // 清单不存在/解析失败，回退到 GitHub API
+        }
+
+        // 2) 回退 GitHub API（可配 GitHub Token）
         using var client = CreateUpdateHttpClient(TimeSpan.FromSeconds(40));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        var token = Plugin.Instance?.Configuration?.GithubToken;
+        if (!string.IsNullOrWhiteSpace(token))
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
 
         var apiUrl = $"https://api.github.com/repos/{Repo}/contents/releases?ref={Branch}";
-        var json = await client.GetStringAsync(apiUrl);
+        var apiJson = await client.GetStringAsync(apiUrl);
 
-        using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+        using var apiDoc = JsonDocument.Parse(apiJson);
+        if (apiDoc.RootElement.ValueKind != JsonValueKind.Array)
             return (null, null);
 
         Version? best = null;
         string? bestName = null;
-        foreach (var item in doc.RootElement.EnumerateArray())
+        foreach (var item in apiDoc.RootElement.EnumerateArray())
         {
             if (item.TryGetProperty("type", out var typeEl) && typeEl.GetString() != "dir")
                 continue;
@@ -201,7 +227,9 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
             }
         }
 
-        return (best, bestName);
+        return best is null || string.IsNullOrEmpty(bestName)
+            ? (null, null)
+            : (best, RawUrl($"releases/{bestName}/{DllName}"));
     }
 
     /// <summary>

@@ -250,6 +250,14 @@
                     </div>
                     <div class="fieldDescription" id="bangumi-update-status" style="margin-top: 8px"></div>
                 </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="GithubToken">GitHub Token（可选）</label>
+                    <input class="emby-input" id="GithubToken" type="password" placeholder="ghp_xxx" />
+                    <div class="fieldDescription">
+                        可选，仅用于「检测更新」回退到 GitHub API 时提高速率限额（未认证 60 次/小时）。正常情况下更新优先读取仓库
+                        <code>version.json</code>（raw 读取、不受限流），无需填写。
+                    </div>
+                </div>
                 <div class="verticalSection verticalSection">
                     <div class="sectionTitleContainer flex align-items-center">
                         <h2 class="sectionTitle">元数据</h2>

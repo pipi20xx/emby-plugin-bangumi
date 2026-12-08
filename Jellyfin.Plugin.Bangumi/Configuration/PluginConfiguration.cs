@@ -101,6 +101,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public string? ImageProxyUrl { get; set; }
 
+    /// <summary>
+    /// 可选的 GitHub Token（仅用于在线更新回退到 GitHub API 时提高速率限额）。
+    /// 正常情况下更新优先读取仓库 version.json，不受限流，无需填写。
+    /// </summary>
+    public string? GithubToken { get; set; }
+
     public bool UseOriginalTitleFirst { get; set; }
 
     public string DefaultExcludeWhitelistRegexFullPath => "";

@@ -59,6 +59,13 @@ $target = Join-Path $releaseDir "Emby.Plugin.Bangumi.dll"
 Copy-Item -Path $builtDll -Destination $target -Force
 
 $actualVersion = (Get-Item $target).VersionInfo.FileVersion
+
+# Generate root version.json for plugin online update (raw read, no GitHub API rate limit)
+$manifestJson = '{"version":"' + $version + '","dll":"releases/' + $version + '/Emby.Plugin.Bangumi.dll"}'
+$manifestPath = Join-Path $root "version.json"
+Set-Content -Path $manifestPath -Value $manifestJson -Encoding UTF8
+Write-Host "Updated manifest: $manifestPath"
+
 Write-Host ""
 Write-Host "完成: $target"
 Write-Host "DLL 版本: $actualVersion"
