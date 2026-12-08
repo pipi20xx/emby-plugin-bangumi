@@ -113,6 +113,32 @@
                     <button class="raised emby-button" id="bangumi-oauth-btn" is="emby-button" type="button">
                         <span>授权登录 Bangumi</span>
                     </button>
+                    <div class="inputContainer" id="bangumi-manual-token-container" style="margin-top: 8px">
+                        <label class="inputLabel inputLabelUnfocused" for="BangumiAccessToken">
+                            手动填入 Access Token
+                        </label>
+                        <input
+                            class="emby-input"
+                            id="BangumiAccessToken"
+                            type="password"
+                            placeholder="粘贴从 next.bgm.tv 生成的 Access Token"
+                            data-config-ignore />
+                        <div class="fieldDescription">
+                            仅在自动授权无法使用时使用：在
+                            <a href="https://next.bgm.tv/demo/access-token/create" target="_blank">
+                                Access Token 生成页面
+                            </a>
+                            创建并复制 Token，粘贴到上方后点击「应用 Token」。此方式无法自动续期，建议选择较长有效期。
+                        </div>
+                        <button
+                            class="raised emby-button"
+                            id="bangumi-oauth-manual-btn"
+                            is="emby-button"
+                            type="button"
+                            style="margin: 8px 0 0 0">
+                            <span>应用 Token</span>
+                        </button>
+                    </div>
                     <button
                         class="raised emby-button"
                         id="bangumi-oauth-delete"

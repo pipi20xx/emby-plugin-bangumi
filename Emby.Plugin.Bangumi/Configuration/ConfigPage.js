@@ -56,6 +56,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             var elements = container.querySelectorAll('input,select');
             for (var i = 0; i < elements.length; i++) {
                 var element = elements[i];
+                if (element.hasAttribute('data-config-ignore')) continue;
                 if (element.type === 'checkbox') {
                     config[element.id] = element.checked;
                 } else {
@@ -88,6 +89,36 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {
             e.preventDefault();
             window.open(ApiClient.getUrl('/Bangumi/Redirect?prefix=' + encodeURIComponent(ApiClient.serverAddress()) + '&user=' + ApiClient.getCurrentUserId()));
+        });
+
+        container.querySelector('#bangumi-oauth-manual-btn').addEventListener('click', function (e) {
+            e.preventDefault();
+            var tokenInput = container.querySelector('#BangumiAccessToken');
+            var token = tokenInput.value.trim();
+            if (!token) {
+                Dashboard.alert({title: '错误', message: '请先粘贴 Access Token'});
+                return;
+            }
+            wrapLoading(ApiClient.fetch({
+                url: '/Bangumi/AccessToken?token=' + encodeURIComponent(token), type: 'POST'
+            })
+                .then(function () {
+                    tokenInput.value = '';
+                    Dashboard.alert('授权成功');
+                    return loadOAuthState();
+                })
+                .catch(function (err) {
+                    var message = '授权失败，请检查 Token 是否正确';
+                    if (err && err.message) {
+                        try {
+                            var body = JSON.parse(err.message);
+                            message = body.Message || body.message || err.message;
+                        } catch (e) {
+                            message = err.message;
+                        }
+                    }
+                    Dashboard.alert({title: '错误', message: message});
+                }));
         });
 
         container.querySelector('#bangumi-oauth-delete').addEventListener('click', function (e) {

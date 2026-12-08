@@ -51,6 +51,12 @@ public class OAuth : IReturnVoid
     public string user { get; set; } = string.Empty;
 }
 
+[Route("/Bangumi/AccessToken", "POST")]
+public class SetAccessToken : IReturnVoid
+{
+    public string token { get; set; } = string.Empty;
+}
+
 [Unauthenticated]
 public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISessionContext sessionContext)
     : IService, IRequiresRequest
@@ -96,6 +102,37 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
         var info = store.Get(user.Id) ?? throw new ResourceNotFoundException();
         await info.Refresh(api.GetHttpClient());
         await info.GetProfile(api);
+        store.Save();
+    }
+
+    /// <summary>
+    /// 手动填入 Access Token 授权（与 Jellyfin 满血版一致）。
+    /// 用 token 向 BGM 换取身份信息，无法自动续期，因此 RefreshToken 置空。
+    /// </summary>
+    public async Task Post(SetAccessToken request)
+    {
+        var user = sessionContext.GetUser(Request) ?? throw new ResourceNotFoundException();
+        if (string.IsNullOrWhiteSpace(request.token))
+            throw new ArgumentException("Token 为空");
+
+        using var formData = new FormUrlEncodedContent([
+            new KeyValuePair<string, string>("access_token", request.token)
+        ]);
+        using var httpClient = api.GetHttpClient();
+        var response = await httpClient.PostAsync($"{BangumiApi.BaseWebsiteUrl}/oauth/token_status", formData);
+        var responseBody = await response.Content.ReadAsStringAsync();
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = JsonSerializer.Deserialize<OAuthError>(responseBody, Constants.JsonSerializerOptions);
+            throw new HttpRequestException(error?.ErrorDescription ?? $"Token 验证失败 ({(int)response.StatusCode}): {responseBody}");
+        }
+
+        var result = JsonSerializer.Deserialize<OAuthUser>(responseBody, Constants.JsonSerializerOptions)!;
+        result.AccessToken = request.token;
+        result.EffectiveTime = DateTime.Now;
+        result.RefreshToken = "";
+        store.Load();
+        store.Set(user.Id, result);
         store.Save();
     }
 
