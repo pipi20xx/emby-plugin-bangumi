@@ -33,6 +33,10 @@ public partial class BangumiApi(OAuthStore store)
     /// </summary>
     public static HttpClient CreateHttpClient(bool allowAutoRedirect = true)
     {
+        // 同步一次进程级默认代理，保证 Emby 核心的图片下载（SaveImageFromRemoteUrl）也走内置代理，
+        // 且用户修改代理地址后无需重启即可在下次请求时生效。
+        Plugin.ConfigureGlobalHttpProxy();
+
         var proxyUrl = Configuration.ProxyServerUrl;
 #pragma warning disable CA2000, CA5399, CA5400
         var handler = new HttpClientHandler

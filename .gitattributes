@@ -17,3 +17,18 @@
 
  # Image files
 *.png binary
+
+# Binaries must never be line-ending normalized (otherwise DLLs get corrupted)
+*.dll binary
+*.pdb binary
+*.exe binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

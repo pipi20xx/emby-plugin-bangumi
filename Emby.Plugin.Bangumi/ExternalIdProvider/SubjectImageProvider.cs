@@ -72,6 +72,26 @@ public class SubjectImageProvider(BangumiApi api, IServerApplicationHost applica
 
     public Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken cancellationToken)
     {
-        return api.GetImageResponse(url, cancellationToken);
+        return api.GetImageResponse(ResolveProxyUrl(url), cancellationToken);
+    }
+
+    /// <summary>
+    /// 如果核心把我们的中转地址又直接传回 <c>GetImageResponse</c>，就取出其中真实的图片地址，
+    /// 避免再用「带外部代理」的 HttpClient 去访问本机地址（那样会经由代理打不到 127.0.0.1/内网）。
+    /// </summary>
+    private static string ResolveProxyUrl(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && uri.AbsolutePath.EndsWith("/Bangumi/ImageProxy", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var index = pair.IndexOf('=');
+                if (index > 0 && pair[..index] == "url")
+                    return Uri.UnescapeDataString(pair[(index + 1)..]);
+            }
+        }
+
+        return url;
     }
 }
