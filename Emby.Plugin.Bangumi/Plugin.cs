@@ -13,9 +13,21 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     internal static Plugin? Instance;
 
+    /// <summary>插件 DLL 所在目录（Emby 的 plugins 目录），供在线更新替换 DLL 用。</summary>
+    internal static string? PluginsPath;
+
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer) : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        try
+        {
+            PluginsPath = applicationPaths?.PluginsPath;
+        }
+        catch
+        {
+            // 忽略
+        }
+
         ApplyDefaultProxy();
     }
 

@@ -110,8 +110,8 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
                 }
                 else
                 {
-                    var target = Plugin.Instance?.GetType().Assembly.Location;
-                    if (string.IsNullOrEmpty(target) || !File.Exists(target))
+                    var target = ResolvePluginDllPath();
+                    if (string.IsNullOrEmpty(target))
                     {
                         message = "无法定位当前插件 DLL 路径";
                     }
@@ -160,6 +160,34 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     private static Version GetCurrentVersion()
     {
         return Plugin.Instance?.Version ?? new Version(0, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// 定位当前插件 DLL 的实际文件路径。Emby 常把插件 DLL 读入内存加载，Assembly.Location 可能为空，
+    /// 因此优先用插件目录 IApplicationPaths.PluginsPath 拼接文件名。
+    /// </summary>
+    private static string? ResolvePluginDllPath()
+    {
+        var pluginsPath = Plugin.PluginsPath;
+        if (!string.IsNullOrEmpty(pluginsPath))
+        {
+            var candidate = Path.Combine(pluginsPath, DllName);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        try
+        {
+            var location = Plugin.Instance?.GetType().Assembly.Location;
+            if (!string.IsNullOrEmpty(location) && File.Exists(location))
+                return location;
+        }
+        catch
+        {
+            // 忽略
+        }
+
+        return null;
     }
 
     /// <summary>可用的 raw 文件源（按优先级）。</summary>
