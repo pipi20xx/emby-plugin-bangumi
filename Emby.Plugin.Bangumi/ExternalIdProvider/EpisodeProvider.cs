@@ -55,7 +55,19 @@ public class EpisodeProvider(BangumiApi api, ILogger log) : IRemoteMetadataProvi
         result.Item.ParentIndexNumber = info.ParentIndexNumber ?? 1;
 
         if (episode.Type == EpisodeType.Normal && result.Item.ParentIndexNumber > 0)
+        {
+            // BGM 没有剧集标题时兜底为「第 N 集」
+            if (string.IsNullOrEmpty(result.Item.Name) || string.IsNullOrEmpty(result.Item.OriginalTitle))
+            {
+                var displayIndex = result.Item.IndexNumber ?? (int)episode.Order;
+                if (string.IsNullOrEmpty(result.Item.Name))
+                    result.Item.Name = $"第 {displayIndex} 集";
+                if (string.IsNullOrEmpty(result.Item.OriginalTitle))
+                    result.Item.OriginalTitle = result.Item.Name;
+            }
+
             return result;
+        }
 
         // mark episode as special
         result.Item.ParentIndexNumber = 0;
