@@ -79,8 +79,8 @@ public class SeasonProvider(BangumiApi api, ILogger log)
         if (subject.IsNSFW)
             result.Item.OfficialRating = "X";
 
-        (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
-        (await api.GetSubjectCharacters(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+        (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
+        (await api.GetSubjectCharacters(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
 
         return result;
     }

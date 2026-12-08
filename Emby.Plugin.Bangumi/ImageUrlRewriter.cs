@@ -1,15 +1,14 @@
 using System;
 using Jellyfin.Plugin.Bangumi.Utils;
+using MediaBrowser.Controller.Entities;
 
 namespace Jellyfin.Plugin.Bangumi;
 
 /// <summary>
 /// 图片地址改写：把 Bangumi 图片域名（lain.bgm.tv 等）替换成用户配置的「图片反代地址」。
 ///
-/// 背景：图片（封面）是 Emby 核心在 <c>ProviderManager.SaveImageFromRemoteUrl</c> 里用自己的
-/// <c>HttpClientManager</c> 直接下载的，插件的内置 HTTP 代理覆盖不到这条链路。若服务器直连
-/// lain.bgm.tv 不稳定，可配置一个能访问 Bangumi 图片的反向代理地址（保持 <c>/pic/...</c> 路径），
-/// 这里会把图片 URL 的 scheme/host（以及可选的前缀路径）替换成该反代地址。
+/// 用于封面（由插件自己下载）以及人物/演员图片（Emby 会把 PersonInfo.ImageUrl 作为人物条目的图片
+/// 远程地址，再由核心下载）——统一在生成 URL 时换成能访问的反代地址。
 /// </summary>
 internal static class ImageUrlRewriter
 {
@@ -45,6 +44,15 @@ internal static class ImageUrlRewriter
             builder.Path = prefix + uri.AbsolutePath;
 
         return builder.Uri.AbsoluteUri;
+    }
+
+    /// <summary>
+    /// 改写人物（演员/制作人/角色）信息里的图片地址，供剧情元数据的 People 使用。
+    /// </summary>
+    public static PersonInfo RewritePerson(PersonInfo info)
+    {
+        info.ImageUrl = Rewrite(info.ImageUrl);
+        return info;
     }
 
     private static bool IsBangumiImageHost(string host)

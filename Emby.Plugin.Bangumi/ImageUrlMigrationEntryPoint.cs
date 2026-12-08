@@ -28,7 +28,7 @@ public sealed class ImageUrlMigrationEntryPoint(ILibraryManager libraryManager) 
             var items = libraryManager.GetItemList(new InternalItemsQuery
             {
                 Recursive = true,
-                IncludeItemTypes = ["Series", "Movie", "Season"]
+                IncludeItemTypes = ["Series", "Movie", "Season", "Person"]
             });
 
             foreach (var item in items)

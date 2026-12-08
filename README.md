@@ -22,7 +22,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 编译好的 DLL 按版本号归档在仓库的 `releases/<版本号>/` 目录，例如：
 
-- [v1.9.0.1 — releases/1.9.0.1/Emby.Plugin.Bangumi.dll](releases/1.9.0.1/Emby.Plugin.Bangumi.dll)
+- [v1.9.1.0 — releases/1.9.1.0/Emby.Plugin.Bangumi.dll](releases/1.9.1.0/Emby.Plugin.Bangumi.dll)
 
 在 Gitea 仓库页面进入对应版本目录即可下载 DLL。若仓库中还没有 releases 目录，可按下方"构建与发布目录"章节自行编译。
 
@@ -61,6 +61,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 - **已有封面的旧条目**：因为图片已经存在，需要执行一次「刷新元数据 → 替换所有图片」（或删除该条目的封面后重新抓取）才会改用新的下载方式。
 - **旧数据迁移**：旧版本曾把「远程图片 URL（`lain.bgm.tv`）」直接存进数据库；如果配置了「图片反代地址」，这些旧地址会在 **Emby 启动时自动迁移**成反代地址，从而无需逐条重新抓图即可生效（不配反代、只用 HTTP 代理时，旧条目仍需「替换所有图片」重新下载）。
 - **远程选图列表**：图片提供器改成了动态下载，因此 Emby 的「识别 → 远程图片」列表里不再显示 Bangumi 的图片；这不影响自动刮削的封面，搜索结果里的 Bangumi 缩略图仍会显示。
+- **演员/人物图片**：Emby 的人物图片不是由插件下载，而是核心按元数据里的 `PersonInfo.ImageUrl` 下载（插件无法接管这一步）。插件会把该 URL 按「图片反代地址」改写，所以**必须配置图片反代地址**，否则人物图片仍会直连 `lain.bgm.tv`。已有演员图会在 Emby 启动时自动迁移，或重新刷新剧集元数据后生效；只配 HTTP 代理、不配反代时，人物图片无法走代理。
 - **请求超时**：图片下载沿用「请求超时时间」设置；网络较慢时可适当调大。
 
 ## 目录类型
@@ -90,7 +91,7 @@ Type=Normal
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-产物示例：`releases/1.9.0.1/Emby.Plugin.Bangumi.dll`。
+产物示例：`releases/1.9.1.0/Emby.Plugin.Bangumi.dll`。
 
 也可以直接用 .NET SDK 构建：
 

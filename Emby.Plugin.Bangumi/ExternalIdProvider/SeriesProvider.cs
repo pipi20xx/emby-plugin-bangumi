@@ -83,7 +83,7 @@ public class SeriesProvider(BangumiApi api, ILogger log)
 
         try
         {
-            (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+            (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
         }
         catch (Exception ex)
         {
@@ -92,14 +92,14 @@ public class SeriesProvider(BangumiApi api, ILogger log)
 
         try
         {
-            (await api.GetSubjectCharacters(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+            (await api.GetSubjectCharacters(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
         }
         catch (Exception ex)
         {
             log.Error("Failed to get person infos for subject {0} : {1}", subject.Id, ex);
         }
 
-        (await api.GetSubjectCharacters(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+        (await api.GetSubjectCharacters(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
 
         return result;
     }

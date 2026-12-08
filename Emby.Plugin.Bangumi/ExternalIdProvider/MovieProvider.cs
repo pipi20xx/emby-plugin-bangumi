@@ -73,7 +73,7 @@ public class MovieProvider(BangumiApi api, ILogger logger)
 
         try
         {
-            (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+            (await api.GetSubjectPersonInfos(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
         }
         catch (Exception ex)
         {
@@ -82,7 +82,7 @@ public class MovieProvider(BangumiApi api, ILogger logger)
 
         try
         {
-            (await api.GetSubjectCharacters(subject.Id, cancellationToken)).ToList().ForEach(result.AddPerson);
+            (await api.GetSubjectCharacters(subject.Id, cancellationToken)).Select(ImageUrlRewriter.RewritePerson).ToList().ForEach(result.AddPerson);
         }
         catch (Exception ex)
         {
