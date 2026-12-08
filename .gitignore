@@ -119,3 +119,8 @@ MediaBrowser.Plugins.Anime.userprefs
 # Plugin web build
 web/node_modules/
 web/dist/
+
+# Emby plugin release DLLs (allow versioned releases under releases/)
+!releases/
+!releases/*/
+!releases/**/*.dll
