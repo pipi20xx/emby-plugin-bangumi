@@ -105,7 +105,7 @@ public class MovieProvider(BangumiApi api, ILogger logger)
             {
                 Name = subject.Name,
                 SearchProviderName = subject.OriginalName,
-                ImageUrl = ImageUrlNormalizer.Normalize(subject.DefaultImage),
+                ImageUrl = ImageUrlRewriter.Rewrite(subject.DefaultImage),
                 Overview = subject.Summary
             };
             if (DateTime.TryParse(subject.AirDate, out var airDate))
@@ -125,7 +125,7 @@ public class MovieProvider(BangumiApi api, ILogger logger)
                 {
                     Name = item.Name,
                     SearchProviderName = item.OriginalName,
-                    ImageUrl = ImageUrlNormalizer.Normalize(item.DefaultImage),
+                    ImageUrl = ImageUrlRewriter.Rewrite(item.DefaultImage),
                     Overview = item.Summary
                 };
                 if (DateTime.TryParse(item.AirDate, out var airDate))

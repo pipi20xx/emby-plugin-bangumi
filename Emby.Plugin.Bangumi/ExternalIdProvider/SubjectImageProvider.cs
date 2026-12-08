@@ -37,7 +37,7 @@ public class SubjectImageProvider(BangumiApi api) : IRemoteImageProvider, IHasOr
 
         var subject = await api.GetSubject(id, cancellationToken);
 
-        var imageUrl = ImageUrlNormalizer.Normalize(subject?.DefaultImage);
+        var imageUrl = ImageUrlRewriter.Rewrite(subject?.DefaultImage);
         if (imageUrl is not null && !ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
             return
             [

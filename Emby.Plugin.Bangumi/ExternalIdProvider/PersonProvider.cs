@@ -54,7 +54,7 @@ public class PersonProvider(BangumiApi api)
             {
                 Name = item.Name,
                 SearchProviderName = item.Name,
-                ImageUrl = ImageUrlNormalizer.Normalize(item.DefaultImage),
+                ImageUrl = ImageUrlRewriter.Rewrite(item.DefaultImage),
                 Overview = item.ShortSummary,
                 ProviderIds = { { Constants.ProviderName, item.Id.ToString() } }
             }));
@@ -70,7 +70,7 @@ public class PersonProvider(BangumiApi api)
         {
             Name = person.Name,
             SearchProviderName = person.Name,
-            ImageUrl = ImageUrlNormalizer.Normalize(person.DefaultImage),
+            ImageUrl = ImageUrlRewriter.Rewrite(person.DefaultImage),
             Overview = person.Summary,
             PremiereDate = person.Birthdate
         };

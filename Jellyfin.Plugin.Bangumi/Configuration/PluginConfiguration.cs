@@ -95,6 +95,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string? ProxyServerUrl { get; set; }
 
+    /// <summary>
+    /// 图片反代地址。图片由 Emby 核心直接下载，内置 HTTP 代理覆盖不到；填写后会把封面图片域名
+    /// （lain.bgm.tv 等）替换成该地址（需保持 /pic/... 等路径可用于反代）。留空则使用原始地址。
+    /// </summary>
+    public string? ImageProxyUrl { get; set; }
+
     public bool UseOriginalTitleFirst { get; set; }
 
     public string DefaultExcludeWhitelistRegexFullPath => "";

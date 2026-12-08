@@ -11,7 +11,9 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 在保留原 Emby 插件能力的基础上，新增了以下功能：
 
-- **内置 HTTP 代理**：插件配置页「网络」区可填写代理服务器地址。所有网络请求（元数据、图片、OAuth 授权与令牌刷新）均通过该代理发送；留空则不启用代理，也不使用系统代理或环境变量。
+- **内置 HTTP 代理**：插件配置页「网络」区可填写代理服务器地址。插件的元数据、OAuth 授权与令牌刷新等请求会通过该代理发送；留空则不启用代理，也不使用系统代理或环境变量。
+  > 注意：封面图片由 Emby 核心直接下载（`ProviderManager.SaveImageFromRemoteUrl` 使用 Emby 自己的 HttpClientManager），**不经过此代理**。图片无法代理时请使用下面的「图片反代地址」。
+- **图片反代地址**：可填写一个能访问 Bangumi 图片的反向代理地址，用于替换封面图片域名 `lain.bgm.tv`（保持 `/pic/...` 路径可反代即可）；留空则使用原始地址。
 - **手动填入 Access Token**：配置页「账号授权」区提供输入框，可直接粘贴从 Bangumi 官网生成的 Access Token 完成授权，无需走 OAuth 跳转。该方式无法自动续期，建议选择较长有效期。
 - **集号回卷匹配**：当 Bangumi 上的剧集序号为跨季连续编号（如 49-60）时，本地按本季编号（EP01-12）命名也能刮削到对应剧集信息；本地用绝对编号（EP49-60）时按原精确匹配处理，两者均可正常刮削。
 
@@ -21,7 +23,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 编译好的 DLL 按版本号归档在仓库的 `releases/<版本号>/` 目录，例如：
 
-- [v1.8.2.1 — releases/1.8.2.1/Emby.Plugin.Bangumi.dll](releases/1.8.2.1/Emby.Plugin.Bangumi.dll)
+- [v1.8.3.0 — releases/1.8.3.0/Emby.Plugin.Bangumi.dll](releases/1.8.3.0/Emby.Plugin.Bangumi.dll)
 
 在 Gitea 仓库页面进入对应版本目录即可下载 DLL。若仓库中还没有 releases 目录，可按下方"构建与发布目录"章节自行编译。
 
@@ -38,7 +40,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 在插件配置页中可设置：
 
 - **账号授权**：授权登录 Bangumi（OAuth），或手动填入 Access Token；同步播放进度、同步手动更新状态、忽略 NSFW 内容等。
-- **网络**：HTTP 代理服务器地址、Bangumi API 地址、官网地址、请求超时时间。
+- **网络**：HTTP 代理服务器地址、图片反代地址、Bangumi API 地址、官网地址、请求超时时间。
 - **元数据**：标题翻译、季名称、信任已有 Bangumi ID、搜索相关设置等。
 
 配置修改后保存即生效。
@@ -70,7 +72,7 @@ Type=Normal
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-产物示例：`releases/1.8.2.1/Emby.Plugin.Bangumi.dll`。
+产物示例：`releases/1.8.3.0/Emby.Plugin.Bangumi.dll`。
 
 也可以直接用 .NET SDK 构建：
 
