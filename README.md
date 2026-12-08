@@ -13,7 +13,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 - **内置 HTTP 代理**：配置页「网络」区填写代理服务器地址。留空则不启用内置代理（也不使用系统代理或环境变量）；填写并保存后，插件自身发出的请求——元数据搜索/获取、OAuth 授权、令牌刷新，以及**封面图片下载**——都会通过该代理发送。
 - **图片反代地址**：可选。填写一个能访问 Bangumi 图片的反向代理地址，插件会把封面图片域名 `lain.bgm.tv` 替换成它（保持 `/pic/...` 路径可反代即可，支持前缀路径与端口）；留空则使用原始地址。已存库的旧封面地址会在 Emby 启动时自动迁移，也可手动「替换所有图片」。
-- **在线更新**：配置页「插件更新」区可「检测更新 / 立即更新」。检测时**优先读取仓库根目录的 `version.json`**（raw 读取，不受 GitHub API 限流，无需 Token），并下载对应 DLL 覆盖插件文件，重启 Emby 后生效；若清单不可用会回退到 GitHub API（可在配置里填可选的 **GitHub Token** 提高限额）。下载走插件的 HTTP 代理。
+- **在线更新**：配置页「插件更新」区可「检测更新 / 立即更新」。检测时**多源读取仓库根目录的 `version.json`（jsDelivr / raw.githack / raw.githubusercontent，取其中最高版本，避免单个 CDN 缓存旧清单）**，并下载对应 DLL 覆盖插件文件，重启 Emby 后生效；清单都不可用时回退到 GitHub API（可填可选的 **GitHub Token** 提高限额）。下载也按多源依次尝试，走插件的 HTTP 代理。
 - **手动填入 Access Token**：配置页「账号授权」区提供输入框，可直接粘贴从 Bangumi 官网生成的 Access Token 完成授权，无需走 OAuth 跳转。该方式无法自动续期，建议选择较长有效期。
 - **集号回卷匹配**：当 Bangumi 上的剧集序号为跨季连续编号（如 49-60）时，本地按本季编号（EP01-12）命名也能刮削到对应剧集信息；本地用绝对编号（EP49-60）时按原精确匹配处理，两者均可正常刮削。
 
@@ -23,7 +23,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 编译好的 DLL 按版本号归档在仓库的 `releases/<版本号>/` 目录，例如：
 
-- [v1.10.0.3 — releases/1.10.0.3/Emby.Plugin.Bangumi.dll](releases/1.10.0.3/Emby.Plugin.Bangumi.dll)
+- [v1.10.0.4 — releases/1.10.0.4/Emby.Plugin.Bangumi.dll](releases/1.10.0.4/Emby.Plugin.Bangumi.dll)
 
 在 Gitea 仓库页面进入对应版本目录即可下载 DLL。若仓库中还没有 releases 目录，可按下方"构建与发布目录"章节自行编译。
 
@@ -94,7 +94,7 @@ Type=Normal
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-产物示例：`releases/1.10.0.3/Emby.Plugin.Bangumi.dll`。
+产物示例：`releases/1.10.0.4/Emby.Plugin.Bangumi.dll`。
 
 也可以直接用 .NET SDK 构建：
 

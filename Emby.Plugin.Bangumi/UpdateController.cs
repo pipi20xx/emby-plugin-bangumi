@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -27,12 +28,11 @@ public class UpdateApplyRequest : IReturnVoid
 /// <summary>
 /// 插件在线更新。
 ///
-/// 版本来源优先级：
-/// 1. 仓库根目录的 <c>version.json</c>（raw.githubusercontent.com 读取，**不受 GitHub API 速率限制**，无需 Token）；
+/// 版本来源（依次/多源取最高版本，避免单个 CDN 缓存旧的 version.json）：
+/// 1. jsDelivr、raw.githack、raw.githubusercontent 上的仓库根目录 version.json；
 /// 2. 回退到 GitHub API 的 releases 目录（可用配置里的 GitHub Token 提高限额）。
-///
-/// 下载对应 DLL 覆盖当前插件文件（重启 Emby 生效），所有网络请求走插件自己的 HttpClient（受 ProxyServerUrl 影响）。
-/// 结果手动写成 JSON，避免出现空响应体 / Unexpected end of JSON input。
+/// 下载 DLL 也按 jsDelivr -> githack -> raw 顺序尝试，取第一个有效的 DLL。
+/// 结果手动写 JSON，避免空响应体。
 /// </summary>
 [Unauthenticated]
 public class UpdateController(ILogger log) : IService, IRequiresRequest
@@ -55,15 +55,15 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         {
             try
             {
-                var (latest, url) = await GetLatestVersion();
-                if (latest is null || string.IsNullOrEmpty(url))
+                var (latest, dllPath) = await GetLatestVersion();
+                if (latest is null || string.IsNullOrEmpty(dllPath))
                 {
                     error = "无法获取远程版本（网络或代理不可用）";
                 }
                 else
                 {
                     latestVersion = latest.ToString();
-                    downloadUrl = url;
+                    downloadUrl = RawBases()[0] + dllPath;
                     hasUpdate = latest > current;
                 }
             }
@@ -92,8 +92,8 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         try
         {
             var current = GetCurrentVersion();
-            var (latest, downloadUrl) = await GetLatestVersion();
-            if (latest is null || string.IsNullOrEmpty(downloadUrl))
+            var (latest, dllPath) = await GetLatestVersion();
+            if (latest is null || string.IsNullOrEmpty(dllPath))
             {
                 message = "无法获取远程版本（网络或代理不可用）";
             }
@@ -103,19 +103,10 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
             }
             else
             {
-                byte[] bytes;
-                using (var client = CreateUpdateHttpClient(TimeSpan.FromMinutes(5)))
+                var bytes = await TryDownloadDll(dllPath);
+                if (bytes is null)
                 {
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
-                    var downloadToken = Plugin.Instance?.Configuration?.GithubToken;
-                    if (!string.IsNullOrWhiteSpace(downloadToken))
-                        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", downloadToken.Trim());
-                    bytes = await client.GetByteArrayAsync(downloadUrl);
-                }
-
-                if (bytes.Length < 1024 || bytes[0] != 0x4D || bytes[1] != 0x5A)
-                {
-                    message = "下载内容不是有效的 DLL（可能被网络代理拦截）";
+                    message = "下载失败：无法从任何源获取到有效 DLL（可能被网络代理拦截）";
                 }
                 else
                 {
@@ -171,68 +162,121 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
         return Plugin.Instance?.Version ?? new Version(0, 0, 0, 0);
     }
 
-    private static string RawUrl(string relativePath)
+    /// <summary>可用的 raw 文件源（按优先级）。</summary>
+    private static List<string> RawBases()
     {
-        return $"https://raw.githubusercontent.com/{Repo}/{Branch}/{relativePath.TrimStart('/')}";
+        return
+        [
+            $"https://cdn.jsdelivr.net/gh/{Repo}@{Branch}/",
+            $"https://raw.githack.com/{Repo}/{Branch}/",
+            $"https://raw.githubusercontent.com/{Repo}/{Branch}/"
+        ];
     }
 
-    private static async Task<(Version? Version, string? DownloadUrl)> GetLatestVersion()
+    /// <summary>
+    /// 读取各源的 version.json，取版本号最高的一个，返回 (版本, DLL 相对路径)。
+    /// </summary>
+    private static async Task<(Version? Version, string? DllPath)> GetLatestVersion()
     {
-        // 1) 优先读 version.json（raw，无速率限制）
+        Version? best = null;
+        string? bestDll = null;
+
+        foreach (var baseUrl in RawBases())
+        {
+            try
+            {
+                using var client = CreateUpdateHttpClient(TimeSpan.FromSeconds(20));
+                var json = await client.GetStringAsync(baseUrl + "version.json");
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var verStr = root.TryGetProperty("version", out var vEl) ? vEl.GetString() : null;
+                var dllPath = root.TryGetProperty("dll", out var dEl) ? dEl.GetString() : null;
+                if (string.IsNullOrWhiteSpace(verStr) || !Version.TryParse(verStr, out var ver))
+                    continue;
+                dllPath = string.IsNullOrWhiteSpace(dllPath) ? $"releases/{verStr}/{DllName}" : dllPath;
+                if (best is null || ver > best)
+                {
+                    best = ver;
+                    bestDll = dllPath;
+                }
+            }
+            catch
+            {
+                // 该源不可用/缓存异常，继续下一个
+            }
+        }
+
+        if (best is not null)
+            return (best, bestDll);
+
+        // 回退：GitHub API 列出 releases 目录
         try
         {
-            using var manifestClient = CreateUpdateHttpClient(TimeSpan.FromSeconds(30));
-            var manifestJson = await manifestClient.GetStringAsync(RawUrl("version.json"));
-            using var doc = JsonDocument.Parse(manifestJson);
-            var root = doc.RootElement;
-            var verStr = root.TryGetProperty("version", out var vEl) ? vEl.GetString() : null;
-            var dllPath = root.TryGetProperty("dll", out var dEl) ? dEl.GetString() : null;
-            if (!string.IsNullOrWhiteSpace(verStr) && Version.TryParse(verStr, out var ver))
+            using var client = CreateUpdateHttpClient(TimeSpan.FromSeconds(30));
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            var token = Plugin.Instance?.Configuration?.GithubToken;
+            if (!string.IsNullOrWhiteSpace(token))
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+
+            var apiJson = await client.GetStringAsync($"https://api.github.com/repos/{Repo}/contents/releases?ref={Branch}");
+            using var apiDoc = JsonDocument.Parse(apiJson);
+            if (apiDoc.RootElement.ValueKind != JsonValueKind.Array)
+                return (null, null);
+
+            Version? apiBest = null;
+            string? apiBestName = null;
+            foreach (var item in apiDoc.RootElement.EnumerateArray())
             {
-                dllPath = string.IsNullOrWhiteSpace(dllPath) ? $"releases/{verStr}/{DllName}" : dllPath;
-                return (ver, RawUrl(dllPath));
+                if (item.TryGetProperty("type", out var typeEl) && typeEl.GetString() != "dir")
+                    continue;
+                if (!item.TryGetProperty("name", out var nameEl))
+                    continue;
+                var name = nameEl.GetString();
+                if (string.IsNullOrEmpty(name) || !Version.TryParse(name, out var ver))
+                    continue;
+                if (apiBest is null || ver > apiBest)
+                {
+                    apiBest = ver;
+                    apiBestName = name;
+                }
+            }
+
+            return apiBest is null || string.IsNullOrEmpty(apiBestName)
+                ? (null, null)
+                : (apiBest, $"releases/{apiBestName}/{DllName}");
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"获取远程版本失败：{ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// 按 jsDelivr -> githack -> raw 顺序下载 DLL，返回第一个 MZ 头有效的字节。
+    /// </summary>
+    private static async Task<byte[]?> TryDownloadDll(string dllPath)
+    {
+        foreach (var baseUrl in RawBases())
+        {
+            try
+            {
+                using var client = CreateUpdateHttpClient(TimeSpan.FromMinutes(5));
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+                var token = Plugin.Instance?.Configuration?.GithubToken;
+                if (!string.IsNullOrWhiteSpace(token))
+                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+
+                var bytes = await client.GetByteArrayAsync(baseUrl + dllPath);
+                if (bytes.Length >= 1024 && bytes[0] == 0x4D && bytes[1] == 0x5A)
+                    return bytes;
+            }
+            catch
+            {
+                // 该源不可用，继续下一个
             }
         }
-        catch
-        {
-            // 清单不存在/解析失败，回退到 GitHub API
-        }
 
-        // 2) 回退 GitHub API（可配 GitHub Token）
-        using var client = CreateUpdateHttpClient(TimeSpan.FromSeconds(40));
-        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        var token = Plugin.Instance?.Configuration?.GithubToken;
-        if (!string.IsNullOrWhiteSpace(token))
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
-
-        var apiUrl = $"https://api.github.com/repos/{Repo}/contents/releases?ref={Branch}";
-        var apiJson = await client.GetStringAsync(apiUrl);
-
-        using var apiDoc = JsonDocument.Parse(apiJson);
-        if (apiDoc.RootElement.ValueKind != JsonValueKind.Array)
-            return (null, null);
-
-        Version? best = null;
-        string? bestName = null;
-        foreach (var item in apiDoc.RootElement.EnumerateArray())
-        {
-            if (item.TryGetProperty("type", out var typeEl) && typeEl.GetString() != "dir")
-                continue;
-            if (!item.TryGetProperty("name", out var nameEl))
-                continue;
-            var name = nameEl.GetString();
-            if (string.IsNullOrEmpty(name) || !Version.TryParse(name, out var ver))
-                continue;
-            if (best is null || ver > best)
-            {
-                best = ver;
-                bestName = name;
-            }
-        }
-
-        return best is null || string.IsNullOrEmpty(bestName)
-            ? (null, null)
-            : (best, RawUrl($"releases/{bestName}/{DllName}"));
+        return null;
     }
 
     /// <summary>
