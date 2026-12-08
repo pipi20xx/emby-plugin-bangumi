@@ -1,19 +1,30 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Bangumi.Utils;
-using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
-using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Entities;
-using MediaBrowser.Model.Providers;
 
 namespace Jellyfin.Plugin.Bangumi.ExternalIdProvider;
 
-public class SubjectImageProvider(BangumiApi api) : IRemoteImageProvider, IHasOrder
+/// <summary>
+/// 图片提供器（动态实现）。
+///
+/// 关键区别：<see cref="IDynamicImageProvider"/> 由 Emby 调用 <see cref="GetImage"/>，我们返回图片
+/// <see cref="Stream"/>，Emby 直接把流存成本地图片，不再由 Emby 核心用自己的 HttpClientManager 去
+/// 下载远程 URL。因此图片下载完全走插件自己的 <see cref="BangumiApi.GetHttpClient"/>（带 ProxyServerUrl），
+/// 剧集/季这类「非文件型」条目也能走内置 HTTP 代理。
+///
+/// 代价：这些条目需要重新抓图（对已有图片的条目执行「替换所有图片」），且不再出现在 Emby 的
+/// 「远程选图」列表里（因为不再是 IRemoteImageProvider）。
+/// </summary>
+public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOrder
 {
     public int Order => -5;
     public string Name => Constants.ProviderName;
@@ -23,37 +34,45 @@ public class SubjectImageProvider(BangumiApi api) : IRemoteImageProvider, IHasOr
         return item is Series or Season or Movie;
     }
 
-    public IEnumerable<ImageType> GetSupportedImages(BaseItem item)
+    public ImageType[] GetSupportedImages(BaseItem item)
     {
         return [ImageType.Primary];
     }
 
-    public async Task<IEnumerable<RemoteImageInfo>> GetImages(BaseItem item, LibraryOptions libraryOptions, CancellationToken cancellationToken)
+    public async Task<DynamicImageResponse> GetImage(BaseMetadataResult itemResult, ImageType type, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (type != ImageType.Primary)
+            return new DynamicImageResponse();
 
-        if (!int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
-            return [];
+        var item = itemResult.BaseItem;
+        if (item is null || !int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
+            return new DynamicImageResponse();
 
         var subject = await api.GetSubject(id, cancellationToken);
-
         var imageUrl = ImageUrlRewriter.Rewrite(subject?.DefaultImage);
-        if (imageUrl is not null && !ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
-            return
-            [
-                new RemoteImageInfo
-                {
-                    ProviderName = Constants.ProviderName,
-                    Type = ImageType.Primary,
-                    Url = imageUrl
-                }
-            ];
+        if (string.IsNullOrWhiteSpace(imageUrl) || ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
+            return new DynamicImageResponse();
 
-        return [];
-    }
+        try
+        {
+            using var httpClient = api.GetHttpClient();
+            using var response = await httpClient.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return new DynamicImageResponse();
 
-    public Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken cancellationToken)
-    {
-        return api.GetImageResponse(url, cancellationToken);
+            var stream = new MemoryStream();
+            await response.Content.CopyToAsync(stream, cancellationToken);
+            stream.Position = 0;
+
+            var result = new DynamicImageResponse { Stream = stream };
+            var mediaType = response.Content.Headers.ContentType?.MediaType;
+            if (!string.IsNullOrWhiteSpace(mediaType))
+                result.SetFormatFromMimeType(mediaType);
+            return result;
+        }
+        catch
+        {
+            return new DynamicImageResponse();
+        }
     }
 }
