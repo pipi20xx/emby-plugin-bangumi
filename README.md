@@ -53,15 +53,25 @@ Type=Normal
 
 可通过视频所在目录的 `bangumi.ini`，按文件名覆盖条目 ID、剧集偏移量等配置，暂不提供 Web UI 编辑入口。配置格式、匹配规则和示例请参阅上游 Wiki：[额外配置文件](https://github.com/kookxiang/jellyfin-plugin-bangumi/wiki/%E9%A2%9D%E5%A4%96%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6)，详细说明以上游为准。
 
-## 构建
+## 构建与发布目录
 
-使用 .NET SDK 构建：
+使用提供的 `build.ps1` 手动编译，脚本会自动读取 `Directory.Build.props` 中的版本号，把 DLL 归档到 `releases/<版本号>/` 目录：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+产物示例：`releases/1.8.0.0/Emby.Plugin.Bangumi.dll`。
+
+也可以直接用 .NET SDK 构建：
 
 ```sh
 dotnet build Emby.Plugin.Bangumi/Emby.Plugin.Bangumi.csproj -c Release
 ```
 
-产物位于 `Emby.Plugin.Bangumi/bin/Release/net6.0/Emby.Plugin.Bangumi.dll`。
+原始产物位于 `Emby.Plugin.Bangumi/bin/Release/net6.0/Emby.Plugin.Bangumi.dll`。
+
+> 注：项目放在网络路径（UNC）时，PowerShell 默认会阻止运行本地脚本，需要加 `-ExecutionPolicy Bypass` 参数。
 
 ## 致谢
 
