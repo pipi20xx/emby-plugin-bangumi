@@ -1,0 +1,2 @@
+# emby-plugin-bangumi
+
