@@ -67,9 +67,75 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 .then(Dashboard.processPluginConfigurationUpdateResult));
         }
 
+        function loadUpdateInfo() {
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Info')).then(function (info) {
+                var v = info && (info.CurrentVersion || info.currentVersion);
+                if (v) {
+                    container.querySelector('#bangumi-current-version').textContent = v;
+                }
+            }, function () { });
+        }
+
+        function setUpdateStatus(text) {
+            container.querySelector('#bangumi-update-status').textContent = text || '';
+        }
+
+        function checkForUpdate() {
+            var applyBtn = container.querySelector('#bangumi-apply-update');
+            applyBtn.style.display = 'none';
+            setUpdateStatus('正在检测更新…');
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Check')).then(function (res) {
+                var cur = res && (res.CurrentVersion || res.currentVersion);
+                var latest = res && (res.LatestVersion || res.latestVersion);
+                var error = res && (res.Error || res.error);
+                var hasUpdate = res && (res.HasUpdate === true || res.hasUpdate === true);
+                container.querySelector('#bangumi-current-version').textContent = cur || '-';
+                if (!res || error) {
+                    container.querySelector('#bangumi-latest-version').textContent = '-';
+                    setUpdateStatus('检测失败：' + (error || '请求失败'));
+                    return;
+                }
+                container.querySelector('#bangumi-latest-version').textContent = latest || '-';
+                if (hasUpdate) {
+                    setUpdateStatus('发现新版本 ' + latest + '，可点击「立即更新」。');
+                    applyBtn.style.display = '';
+                } else {
+                    setUpdateStatus('已是最新版本。');
+                }
+            }, function (err) {
+                setUpdateStatus('检测失败：' + (err && err.message ? err.message : '请检查网络或代理'));
+            });
+        }
+
+        function applyUpdate() {
+            if (!window.confirm('将下载并替换插件 DLL，完成后需要重启 Emby 才会生效。确定继续？')) return;
+            var applyBtn = container.querySelector('#bangumi-apply-update');
+            applyBtn.disabled = true;
+            setUpdateStatus('正在下载更新…');
+            ApiClient.ajax({
+                type: 'POST',
+                url: ApiClient.getUrl('/Bangumi/Update/Apply'),
+                dataType: 'json'
+            }).then(function (res) {
+                applyBtn.disabled = false;
+                var ok = res && (res.Success === true || res.success === true);
+                var msg = res && (res.Message || res.message);
+                var ver = res && (res.Version || res.version);
+                if (ok) {
+                    setUpdateStatus((msg || '更新完成') + (ver ? '（' + ver + '）' : ''));
+                    applyBtn.style.display = 'none';
+                } else {
+                    setUpdateStatus('更新失败：' + (msg || '未知错误'));
+                }
+            }, function (err) {
+                applyBtn.disabled = false;
+                setUpdateStatus('更新失败：' + (err && err.message ? err.message : '请检查网络或代理'));
+            });
+        }
+
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
-            wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(),]));
+            wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo()]));
         }
 
         function onUnload() {
@@ -85,6 +151,15 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.addEventListener('viewhide', onUnload);
 
         container.querySelector('#bangumiConfigurationForm').addEventListener('change', saveConfiguration);
+
+        container.querySelector('#bangumi-check-update').addEventListener('click', function (e) {
+            e.preventDefault();
+            checkForUpdate();
+        });
+        container.querySelector('#bangumi-apply-update').addEventListener('click', function (e) {
+            e.preventDefault();
+            applyUpdate();
+        });
 
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {
             e.preventDefault();

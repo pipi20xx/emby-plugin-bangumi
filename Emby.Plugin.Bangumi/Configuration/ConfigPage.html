@@ -228,6 +228,30 @@
                 </div>
                 <div class="verticalSection verticalSection">
                     <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">插件更新</h2>
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <div class="fieldDescription">
+                        当前版本：<span id="bangumi-current-version">-</span>　最新版本：<span id="bangumi-latest-version">-</span>
+                    </div>
+                    <div style="margin-top: 8px">
+                        <button class="raised emby-button" id="bangumi-check-update" is="emby-button" type="button">
+                            <span>检测更新</span>
+                        </button>
+                        <button
+                            class="raised emby-button"
+                            id="bangumi-apply-update"
+                            is="emby-button"
+                            type="button"
+                            style="display: none; margin-left: 8px">
+                            <span>立即更新</span>
+                        </button>
+                    </div>
+                    <div class="fieldDescription" id="bangumi-update-status" style="margin-top: 8px"></div>
+                </div>
+                <div class="verticalSection verticalSection">
+                    <div class="sectionTitleContainer flex align-items-center">
                         <h2 class="sectionTitle">元数据</h2>
                     </div>
                 </div>
