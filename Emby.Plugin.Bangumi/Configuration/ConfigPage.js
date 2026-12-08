@@ -68,8 +68,8 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         }
 
         function loadUpdateInfo() {
-            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Info')).then(function (info) {
-                var v = info && (info.CurrentVersion || info.currentVersion);
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Check?remote=false')).then(function (res) {
+                var v = res && (res.CurrentVersion || res.currentVersion);
                 if (v) {
                     container.querySelector('#bangumi-current-version').textContent = v;
                 }
@@ -84,7 +84,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             var applyBtn = container.querySelector('#bangumi-apply-update');
             applyBtn.style.display = 'none';
             setUpdateStatus('正在检测更新…');
-            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Check')).then(function (res) {
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Check?remote=true')).then(function (res) {
                 var cur = res && (res.CurrentVersion || res.currentVersion);
                 var latest = res && (res.LatestVersion || res.latestVersion);
                 var error = res && (res.Error || res.error);
