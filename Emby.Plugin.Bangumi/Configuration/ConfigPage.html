@@ -1,4 +1,4 @@
-﻿<div
+<div
     class="view flex flex-direction-column scrollFrameY flex-grow"
     data-bindheader="true"
     data-centerfocus="true"
@@ -149,6 +149,14 @@
                 <div class="verticalSection verticalSection">
                     <div class="sectionTitleContainer flex align-items-center">
                         <h2 class="sectionTitle">网络</h2>
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="ProxyServerUrl">HTTP 代理服务器地址</label>
+                    <input class="emby-input" id="ProxyServerUrl" type="url" placeholder="http://127.0.0.1:7890" />
+                    <div class="fieldDescription">
+                        留空时不启用代理（也不使用系统代理或环境变量）。填写并保存后，插件的所有网络请求（元数据、图片、OAuth
+                        授权与令牌刷新）均通过该代理发送。示例：http://127.0.0.1:7890
                     </div>
                 </div>
                 <div class="inputContainer">

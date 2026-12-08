@@ -78,11 +78,7 @@ public class EpisodeProvider(BangumiApi api, ILogger log) : IRemoteMetadataProvi
 
     public Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken cancellationToken)
     {
-        return api.GetHttpClient().GetResponse(new HttpRequestOptions
-        {
-            Url = url,
-            CancellationToken = cancellationToken
-        });
+        return api.GetImageResponse(url, cancellationToken);
     }
 
     private async Task<Model.Episode?> GetEpisode(EpisodeInfo searchInfo, CancellationToken token)

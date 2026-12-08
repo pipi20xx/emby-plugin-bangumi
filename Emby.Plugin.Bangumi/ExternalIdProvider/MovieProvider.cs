@@ -145,10 +145,6 @@ public class MovieProvider(BangumiApi api, ILogger logger)
 
     public Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken cancellationToken)
     {
-        return api.GetHttpClient().GetResponse(new HttpRequestOptions
-        {
-            Url = url,
-            CancellationToken = cancellationToken
-        });
+        return api.GetImageResponse(url, cancellationToken);
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,11 +47,7 @@ public class TokenRefreshTask(BangumiApi api, OAuthStore store, Logger<TokenRefr
         var current = 0d;
         var total = users.Count;
 
-#if EMBY
-        var httpClient = api.GetHttpClient();
-#else
         using var httpClient = api.GetHttpClient();
-#endif
 
         foreach (var (guid, user) in users)
         {

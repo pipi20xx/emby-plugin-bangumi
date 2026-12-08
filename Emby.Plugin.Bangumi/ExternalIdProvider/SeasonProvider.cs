@@ -92,10 +92,6 @@ public class SeasonProvider(BangumiApi api, ILogger log)
 
     public Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken cancellationToken)
     {
-        return api.GetHttpClient().GetResponse(new HttpRequestOptions
-        {
-            Url = url,
-            CancellationToken = cancellationToken
-        });
+        return api.GetImageResponse(url, cancellationToken);
     }
 }

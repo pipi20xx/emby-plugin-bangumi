@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -10,7 +9,6 @@ using MediaBrowser.Common.Extensions;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Services;
-using HttpRequestOptions = MediaBrowser.Common.Net.HttpRequestOptions;
 
 namespace Jellyfin.Plugin.Bangumi.OAuth;
 
@@ -145,18 +143,12 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
             new KeyValuePair<string, string>("code", oAuth.code),
             new KeyValuePair<string, string>("redirect_uri", $"{urlPrefix}?user={oAuth.user}")
         ]);
-        var options = new HttpRequestOptions
-        {
-            Url = $"{BangumiApi.BaseWebsiteUrl}/oauth/access_token",
-            RequestHttpContent = formData,
-            ThrowOnErrorResponse = false
-        };
-        var response = await api.GetHttpClient().SendAsync(options, "POST");
-        var isFailed = response.StatusCode >= HttpStatusCode.MovedPermanently;
+        using var httpClient = api.GetHttpClient();
+        using var response = await httpClient.PostAsync($"{BangumiApi.BaseWebsiteUrl}/oauth/access_token", formData);
+        var isFailed = !response.IsSuccessStatusCode;
+        var responseBody = await response.Content.ReadAsStringAsync();
         try
         {
-            var stream = new StreamReader(response.Content);
-            var responseBody = await stream.ReadToEndAsync();
             if (isFailed)
             {
                 await MakeHtmlResp(responseBody);

@@ -1,34 +1,83 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.Bangumi.Configuration;
 using Jellyfin.Plugin.Bangumi.OAuth;
 using MediaBrowser.Common.Net;
 using HttpRequestOptions = MediaBrowser.Common.Net.HttpRequestOptions;
 
 namespace Jellyfin.Plugin.Bangumi;
 
-public partial class BangumiApi(IHttpClient httpClient, OAuthStore store)
+public partial class BangumiApi(OAuthStore store)
 {
-    private static Plugin Plugin => Plugin.Instance!;
+    private static PluginConfiguration Configuration => Plugin.Instance!.Configuration;
 
-    public IHttpClient GetHttpClient()
+    /// <summary>
+    /// 返回插件自带的 HTTP 客户端，配置了 <c>ProxyServerUrl</c> 时所有请求（API、OAuth、图片）都会走该代理。
+    /// </summary>
+    public HttpClient GetHttpClient()
     {
+        return CreateHttpClient();
+    }
+
+    /// <summary>
+    /// 创建带代理的 HTTP 客户端。配置了 <c>ProxyServerUrl</c> 时使用指定代理，
+    /// 否则不使用代理（也不使用系统代理或环境变量），与 Jellyfin 版行为保持一致。
+    /// </summary>
+    public static HttpClient CreateHttpClient(bool allowAutoRedirect = true)
+    {
+        var proxyUrl = Configuration.ProxyServerUrl;
+#pragma warning disable CA2000, CA5399, CA5400
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = allowAutoRedirect,
+            UseProxy = !string.IsNullOrWhiteSpace(proxyUrl),
+            Proxy = !string.IsNullOrWhiteSpace(proxyUrl) ? new WebProxy(proxyUrl) : null
+        };
+        if (Configuration.IgnoreSslErrors)
+            handler.ServerCertificateCustomValidationCallback = static (_, _, _, _) => true;
+#pragma warning restore CA2000, CA5399, CA5400
+
+        var httpClient = new HttpClient(handler, true);
+        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Jellyfin.Plugin.Bangumi", Plugin.Instance!.Version.ToString()));
+        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("(https://github.com/kookxiang/jellyfin-plugin-bangumi)"));
+        httpClient.Timeout = TimeSpan.FromMilliseconds(Configuration.RequestTimeout);
         return httpClient;
+    }
+
+    /// <summary>
+    /// 下载远程图片，供远程图片提供器（IRemoteImageProvider）使用。
+    /// </summary>
+    public async Task<HttpResponseInfo> GetImageResponse(string url, CancellationToken token)
+    {
+        using var httpClient = GetHttpClient();
+        using var response = await httpClient.GetAsync(url, token);
+        return await ToResponseInfo(response, token);
     }
 
     public async Task<string> Send(string method, HttpRequestOptions options, CancellationToken token)
     {
-        options.UserAgent = $"Jellyfin.Plugin.Bangumi/{Plugin.Version} (https://github.com/kookxiang/jellyfin-plugin-bangumi)";
-        options.TimeoutMs = Plugin.Configuration.RequestTimeout;
-        options.ThrowOnErrorResponse = false;
-        using var response = await httpClient.SendAsync(options, method);
-        if (response.StatusCode >= HttpStatusCode.MovedPermanently) await HandleHttpException(response);
-        using var stream = new StreamReader(response.Content);
+        using var httpClient = GetHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), options.Url);
+        if (options.RequestHttpContent != null)
+            request.Content = options.RequestHttpContent;
+        if (options.RequestHeaders != null)
+        {
+            foreach (var (key, value) in options.RequestHeaders)
+                request.Headers.TryAddWithoutValidation(key, value);
+        }
+
+        using var response = await httpClient.SendAsync(request, token);
+        var responseInfo = await ToResponseInfo(response, token);
+        if (responseInfo.StatusCode >= HttpStatusCode.MovedPermanently) await HandleHttpException(responseInfo);
+        using var stream = new StreamReader(responseInfo.Content);
         return await stream.ReadToEndAsync();
     }
 
@@ -48,19 +97,13 @@ public partial class BangumiApi(IHttpClient httpClient, OAuthStore store)
 
     public async Task<string> Post(string url, HttpContent content, string? accessToken, CancellationToken token)
     {
-        using var response = await httpClient.SendAsync(new HttpRequestOptions
-            {
-                Url = url,
-                RequestHttpContent = content,
-                RequestHeaders = { { "Authorization", "Bearer " + accessToken } },
-                UserAgent = $"Jellyfin.Plugin.Bangumi/{Plugin.Version} (https://github.com/kookxiang/jellyfin-plugin-bangumi)",
-                TimeoutMs = Plugin.Configuration.RequestTimeout,
-                ThrowOnErrorResponse = false
-            },
-            "POST");
-        if (response.StatusCode >= HttpStatusCode.MovedPermanently) await HandleHttpException(response);
-        using var stream = new StreamReader(response.Content);
-        return await stream.ReadToEndAsync();
+        var options = new HttpRequestOptions
+        {
+            Url = url,
+            RequestHttpContent = content,
+            RequestHeaders = { { "Authorization", "Bearer " + accessToken } }
+        };
+        return await Send("POST", options, token);
     }
 
     public Task<T?> Post<T>(string url, HttpContent content)
@@ -86,11 +129,42 @@ public partial class BangumiApi(IHttpClient httpClient, OAuthStore store)
 
     public async Task<string?> FollowRedirection(string url, CancellationToken token)
     {
-        var options = new HttpRequestOptions { Url = url };
-        using var response = await httpClient.SendAsync(options, "GET");
+        // 需要拿到 Location 头，因此关闭自动重定向，与 Jellyfin 版行为一致
+        using var httpClient = CreateHttpClient(allowAutoRedirect: false);
+        using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
         return response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect
-            ? response.Headers.GetValueOrDefault("Location")
+            ? response.Headers.Location?.ToString()
             : null;
+    }
+
+    /// <summary>
+    /// 将 <see cref="HttpResponseMessage"/> 转换为 Emby 的 <see cref="HttpResponseInfo"/>。
+    /// 内容先复制到内存，以便调用方在响应对象释放后仍可安全读取。
+    /// </summary>
+    private static async Task<HttpResponseInfo> ToResponseInfo(HttpResponseMessage response, CancellationToken token)
+    {
+        var content = new MemoryStream();
+        await response.Content.CopyToAsync(content, token);
+        content.Position = 0;
+
+        var responseInfo = new HttpResponseInfo
+        {
+            StatusCode = response.StatusCode,
+            ResponseUrl = response.RequestMessage?.RequestUri?.ToString() ?? "",
+            ContentType = response.Content.Headers.ContentType?.ToString(),
+            Content = content
+        };
+        if (response.Content.Headers.ContentLength is { } contentLength)
+            responseInfo.ContentLength = contentLength;
+
+        var headers = new Dictionary<string, string>();
+        foreach (var header in response.Headers)
+            headers[header.Key] = string.Join(", ", header.Value);
+        foreach (var header in response.Content.Headers)
+            headers[header.Key] = string.Join(", ", header.Value);
+        responseInfo.Headers = headers;
+
+        return responseInfo;
     }
 }
 
