@@ -107,6 +107,9 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
                 using (var client = CreateUpdateHttpClient(TimeSpan.FromMinutes(5)))
                 {
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+                    var downloadToken = Plugin.Instance?.Configuration?.GithubToken;
+                    if (!string.IsNullOrWhiteSpace(downloadToken))
+                        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", downloadToken.Trim());
                     bytes = await client.GetByteArrayAsync(downloadUrl);
                 }
 
