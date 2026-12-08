@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using Jellyfin.Plugin.Bangumi.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
@@ -15,6 +16,29 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer) : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        ApplyDefaultProxy();
+    }
+
+    /// <summary>
+    /// 在插件启动时把进程级 <see cref="HttpClient.DefaultProxy"/> 设为内置代理（仅对 bgm.tv / *.bgm.tv 生效），
+    /// 让 Emby 核心自己的下载（如演员/人物图片 SaveImageFromRemoteUrl）也走代理。
+    ///
+    /// 放在启动时机而非请求时：.NET 会缓存/提前创建 HTTP 客户端，设置太晚就不生效。
+    /// 整体 try/catch，任何异常都不影响插件加载。
+    /// </summary>
+    internal static void ApplyDefaultProxy()
+    {
+        try
+        {
+            var proxyUrl = Instance?.Configuration?.ProxyServerUrl;
+            if (string.IsNullOrWhiteSpace(proxyUrl) || !Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
+                return;
+            HttpClient.DefaultProxy = new SelectiveWebProxy(proxyUri);
+        }
+        catch
+        {
+            // 忽略：插件自身的请求仍会走显式代理。
+        }
     }
 
     public override string Name => Constants.PluginName;

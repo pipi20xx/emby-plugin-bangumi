@@ -33,6 +33,9 @@ public partial class BangumiApi(OAuthStore store)
     /// </summary>
     public static HttpClient CreateHttpClient(bool allowAutoRedirect = true)
     {
+        // 保持进程级默认代理与配置同步（仅对 bgm.tv 生效），让核心的图片下载也能走代理。
+        Plugin.ApplyDefaultProxy();
+
         var proxyUrl = Configuration.ProxyServerUrl;
 #pragma warning disable CA2000, CA5399, CA5400
         var handler = new HttpClientHandler
