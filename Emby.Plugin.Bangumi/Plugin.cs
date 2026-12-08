@@ -16,7 +16,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer) : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
-        ConfigureGlobalHttpProxy();
     }
 
     /// <summary>
@@ -25,16 +24,18 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// 关键点：Emby 对剧集/季这类非文件条目只把远程图片 URL 存成「stub」，真正下载发生在
     /// <c>ProviderManager.SaveImageFromRemoteUrl</c>，用的是 Emby 的 <c>HttpClientManager</c>，
     /// 不会经过插件的 <c>ProxyServerUrl</c>。这里把进程级 <see cref="HttpClient.DefaultProxy"/>
-    /// 设为同一代理（本机/内网地址走直连），从而让 Emby 核心下载 lain.bgm.tv 等图片时也经过代理。
+    /// 设为同一代理（仅对 bgm.tv / *.bgm.tv 生效），从而让 Emby 核心下载 lain.bgm.tv 等图片时也经过代理。
+    ///
+    /// 注意：该方法只在真正发请求时（CreateHttpClient）被调用，且整体 try/catch，避免任何异常影响插件加载。
     /// </summary>
     internal static void ConfigureGlobalHttpProxy()
     {
-        var proxyUrl = Instance?.Configuration?.ProxyServerUrl;
-        if (string.IsNullOrWhiteSpace(proxyUrl) || !Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
-            return;
-
         try
         {
+            var proxyUrl = Instance?.Configuration?.ProxyServerUrl;
+            if (string.IsNullOrWhiteSpace(proxyUrl) || !Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
+                return;
+
             HttpClient.DefaultProxy = new SelectiveWebProxy(proxyUri);
         }
         catch
