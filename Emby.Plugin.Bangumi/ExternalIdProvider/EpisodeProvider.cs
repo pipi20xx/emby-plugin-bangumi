@@ -140,9 +140,17 @@ public class EpisodeProvider(BangumiApi api, ILogger log) : IRemoteMetadataProvi
         if (exact != null)
             return exact;
 
-        // 2) 精确匹配失败时尝试集号回卷：
-        //    BGM 上本部剧集的序号是跨季连续编号（如 49-60），本地却按本季编号（01-12）命名时，
-        //    把本地集号映射到 BGM 的连续序号区间。与 AniBT 的跨季集号回卷思路一致。
+        // 2) 再按「条目内集数」ep 精确匹配：
+        //    BGM 续季的 sort 是跨季连续编号（如 49-60），ep 却按本季从 1 重新开始；
+        //    本地按本季编号（EP01-12）命名时，用 ep 直接命中，无需依赖取模回卷。
+        var byEpisodeIndex = episodeListData
+            .OrderBy(x => x.Type)
+            .FirstOrDefault(x => x.Type == EpisodeType.Normal && x.Index > 0 && x.Index.Equals(episodeIndex!.Value));
+        if (byEpisodeIndex != null)
+            return byEpisodeIndex;
+
+        // 3) 仍无法命中时，回退到取模回卷（兼容本地用绝对编号或超范围大编号命名的历史情况）：
+        //    BGM 序号是跨季连续编号（如 49-60），本地按本季编号（01-12）命名时映射到连续序号区间。
         return FindByRollingNumber(episodeListData, episodeIndex.Value);
     }
 
