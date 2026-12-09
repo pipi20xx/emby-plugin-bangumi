@@ -23,7 +23,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 编译好的 DLL 按版本号归档在仓库的 `releases/<版本号>/` 目录，例如：
 
-- [v1.10.0.6 — releases/1.10.0.6/Emby.Plugin.Bangumi.dll](releases/1.10.0.6/Emby.Plugin.Bangumi.dll)
+- [v1.10.0.8 — releases/1.10.0.8/Emby.Plugin.Bangumi.dll](releases/1.10.0.8/Emby.Plugin.Bangumi.dll)
 
 在 Gitea 仓库页面进入对应版本目录即可下载 DLL。若仓库中还没有 releases 目录，可按下方"构建与发布目录"章节自行编译。
 
