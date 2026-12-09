@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -68,12 +68,7 @@ public partial class BangumiApi
                 if (list.Count == 0)
                     return [];
 
-                if (Plugin.Instance.Configuration.SortByFuzzScore)
-                {
-                    return list;
-                }
-
-                return Subject.SortBySimilarity(list, keyword);
+                return list;
             }
         }
         catch (JsonException)
@@ -81,30 +76,6 @@ public partial class BangumiApi
             // 404 Not Found Anime
             return [];
         }
-    }
-
-    internal static async Task<List<Subject>> RankSubjectsByFuzzScore(IReadOnlyList<Subject> subjects, string keyword,
-        int minScore, Func<int, CancellationToken, Task<Subject?>> getSubject, CancellationToken token)
-    {
-        const int batchSize = 5;
-        var preSorted = Subject.ScoreByFuzz(subjects, keyword)
-            .OrderByDescending(x => x.Score)
-            .ToList();
-        var matchedSubjects = new List<(Subject Subject, int Score)>();
-
-        for (var i = 0; i < preSorted.Count; i += batchSize)
-        {
-            var slice = preSorted.Skip(i).Take(batchSize).Select(x => x.Subject).ToList();
-            var details = await Task.WhenAll(slice.Select(subject => getSubject(subject.Id, token)));
-            var candidates = slice.Select((subject, index) => details[index] ?? subject);
-            matchedSubjects.AddRange(Subject.ScoreByFuzz(candidates, keyword)
-                .Where(x => x.Score >= minScore));
-        }
-
-        return matchedSubjects
-            .OrderByDescending(x => x.Score)
-            .Select(x => x.Subject)
-            .ToList();
     }
 
     public async Task<Subject?> GetSubject(int id, CancellationToken token)

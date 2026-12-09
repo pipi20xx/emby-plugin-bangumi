@@ -16,6 +16,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 - **在线更新**：配置页「插件更新」区可「检测更新 / 立即更新」。检测时**多源读取仓库根目录的 `version.json`（jsDelivr / raw.githack / raw.githubusercontent，取其中最高版本，避免单个 CDN 缓存旧清单）**，并下载对应 DLL 覆盖插件文件，重启 Emby 后生效；清单都不可用时回退到 GitHub API（可填可选的 **GitHub Token** 提高限额）。下载也按多源依次尝试，走插件的 HTTP 代理。
 - **手动填入 Access Token**：配置页「账号授权」区提供输入框，可直接粘贴从 Bangumi 官网生成的 Access Token 完成授权，无需走 OAuth 跳转。该方式无法自动续期，建议选择较长有效期。
 - **集号回卷匹配**：当 Bangumi 上的剧集序号为跨季连续编号（如 49-60）时，本地按本季编号（EP01-12）命名也能刮削到对应剧集信息；本地用绝对编号（EP49-60）时按原精确匹配处理，两者均可正常刮削。
+- **API 响应短时缓存**：同一轮刮削里对相同 Bangumi 接口的重复请求走进程内缓存（默认 60 秒），减少请求量、加快刮削；默认启用，可用配置项 `EnableApiCache` / `ApiCacheTtlSeconds` 调整（后者 ≤0 视为不缓存）。
 
 其余功能与上游 Emby 插件保持一致。
 
@@ -23,7 +24,7 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 编译好的 DLL 按版本号归档在仓库的 `releases/<版本号>/` 目录，例如：
 
-- [v1.10.0.9 — releases/1.10.0.9/Emby.Plugin.Bangumi.dll](releases/1.10.0.9/Emby.Plugin.Bangumi.dll)
+- [v1.10.0.10 — releases/1.10.0.10/Emby.Plugin.Bangumi.dll](releases/1.10.0.10/Emby.Plugin.Bangumi.dll)
 
 在 Gitea 仓库页面进入对应版本目录即可下载 DLL。若仓库中还没有 releases 目录，可按下方"构建与发布目录"章节自行编译。
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -125,19 +125,5 @@ public class Subject
                 return date;
             return null;
         }
-    }
-
-    public static IEnumerable<Subject> SortBySimilarity(IEnumerable<Subject> list, string keyword)
-    {
-        return list;
-    }
-
-    public static IEnumerable<(Subject Subject, int Score)> ScoreByFuzz(IEnumerable<Subject> list, string keyword)
-    {
-        return list.Select(x => (x, 100));
-    }
-    public static IEnumerable<Subject> SortByFuzzScore(IEnumerable<Subject> list, string keyword, int minScore = 0)
-    {
-        return list;
     }
 }

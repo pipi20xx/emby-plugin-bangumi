@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -18,6 +19,15 @@ namespace Emby.Plugin.Bangumi;
 public partial class BangumiApi(OAuthStore store)
 {
     private static PluginConfiguration Configuration => Plugin.Instance!.Configuration;
+
+    // Bangumi API 响应缓存：进程内、按 URL+token 存原始 JSON，减少同一轮刮削中的重复请求。
+    private static readonly ConcurrentDictionary<string, CacheEntry> ResponseCache = new();
+    private const int MaxResponseCacheEntries = 4096;
+
+    private readonly record struct CacheEntry(string Json, DateTime ExpiresAt);
+
+    /// <summary>清空 API 响应缓存（需要强制拉取最新数据时调用）。</summary>
+    internal static void ClearResponseCache() => ResponseCache.Clear();
 
     /// <summary>
     /// 返回插件自带的 HTTP 客户端，配置了 <c>ProxyServerUrl</c> 时所有请求（API、OAuth、图片）都会走该代理。
@@ -91,11 +101,34 @@ public partial class BangumiApi(OAuthStore store)
 
     public async Task<T?> Get<T>(string url, string? accessToken, CancellationToken token, bool useCache = true)
     {
-        var options = new HttpRequestOptions { Url = url };
-        if (accessToken != null)
-            options.RequestHeaders.Add("Authorization", $"Bearer {accessToken}");
-        var jsonString = await Send("GET", options, token);
-        return JsonSerializer.Deserialize<T>(jsonString, Constants.JsonSerializerOptions);
+        var enableCache = useCache && Configuration.EnableApiCache;
+        var ttlSeconds = enableCache ? Configuration.ApiCacheTtlSeconds : 0;
+        var cacheKey = enableCache && ttlSeconds > 0 ? $"{url}|{accessToken ?? string.Empty}" : null;
+
+        string? jsonString = null;
+        if (cacheKey != null
+            && ResponseCache.TryGetValue(cacheKey, out var cached)
+            && cached.ExpiresAt > DateTime.UtcNow)
+        {
+            jsonString = cached.Json;
+        }
+
+        if (jsonString == null)
+        {
+            var options = new HttpRequestOptions { Url = url };
+            if (accessToken != null)
+                options.RequestHeaders.Add("Authorization", $"Bearer {accessToken}");
+            jsonString = await Send("GET", options, token);
+            if (cacheKey != null && !string.IsNullOrEmpty(jsonString))
+            {
+                // 简单容量上限，避免极端情况下无限增长。
+                if (ResponseCache.Count >= MaxResponseCacheEntries)
+                    ResponseCache.Clear();
+                ResponseCache[cacheKey] = new CacheEntry(jsonString, DateTime.UtcNow.AddSeconds(ttlSeconds));
+            }
+        }
+
+        return JsonSerializer.Deserialize<T>(jsonString!, Constants.JsonSerializerOptions);
     }
 
     public async Task<string> Post(string url, HttpContent content, string? accessToken, CancellationToken token)
