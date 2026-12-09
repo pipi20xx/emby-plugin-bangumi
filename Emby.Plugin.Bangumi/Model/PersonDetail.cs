@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Jellyfin.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Configuration;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class PersonDetail : Person
 {

@@ -1,9 +1,9 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class InfoBox : Dictionary<string, string>
 {

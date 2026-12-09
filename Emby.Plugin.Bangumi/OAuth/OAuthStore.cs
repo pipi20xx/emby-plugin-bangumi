@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using MediaBrowser.Common.Configuration;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 public class OAuthStore
 {
@@ -19,7 +19,31 @@ public class OAuthStore
         Load();
     }
 
-    private string StorePath => Path.Join(_applicationPaths.PluginConfigurationsPath, "Jellyfin.Plugin.Bangumi.OAuth.dat");
+    private const string StoreFileName = "Emby.Plugin.Bangumi.OAuth.dat";
+    private const string LegacyStoreFileName = "Jellyfin.Plugin.Bangumi.OAuth.dat";
+
+    private string StorePath
+    {
+        get
+        {
+            var path = Path.Join(_applicationPaths.PluginConfigurationsPath, StoreFileName);
+            var legacyPath = Path.Join(_applicationPaths.PluginConfigurationsPath, LegacyStoreFileName);
+            if (!File.Exists(path) && File.Exists(legacyPath))
+            {
+                try
+                {
+                    // 从旧版 Jellyfin 命名的存储文件迁移，避免已授权用户丢失登录态。
+                    File.Move(legacyPath, path);
+                }
+                catch
+                {
+                    return legacyPath;
+                }
+            }
+
+            return path;
+        }
+    }
 
     public void Load()
     {

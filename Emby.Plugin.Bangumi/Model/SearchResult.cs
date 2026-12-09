@@ -1,6 +1,6 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class SearchResult<T>
 {

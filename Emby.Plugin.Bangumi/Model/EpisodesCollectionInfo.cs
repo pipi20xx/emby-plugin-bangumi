@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class EpisodesCollectionInfo
 {

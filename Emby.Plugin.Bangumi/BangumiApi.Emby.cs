@@ -8,12 +8,12 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Configuration;
-using Jellyfin.Plugin.Bangumi.OAuth;
+using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Common.Net;
 using HttpRequestOptions = MediaBrowser.Common.Net.HttpRequestOptions;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public partial class BangumiApi(OAuthStore store)
 {
@@ -29,7 +29,7 @@ public partial class BangumiApi(OAuthStore store)
 
     /// <summary>
     /// 创建带代理的 HTTP 客户端。配置了 <c>ProxyServerUrl</c> 时使用指定代理，
-    /// 否则不使用代理（也不使用系统代理或环境变量），与 Jellyfin 版行为保持一致。
+    /// 否则不使用代理（也不使用系统代理或环境变量）。
     /// </summary>
     public static HttpClient CreateHttpClient(bool allowAutoRedirect = true)
     {
@@ -49,7 +49,7 @@ public partial class BangumiApi(OAuthStore store)
 #pragma warning restore CA2000, CA5399, CA5400
 
         var httpClient = new HttpClient(handler, true);
-        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Jellyfin.Plugin.Bangumi", Plugin.Instance!.Version.ToString()));
+        httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Emby.Plugin.Bangumi", Plugin.Instance!.Version.ToString()));
         httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("(https://github.com/kookxiang/jellyfin-plugin-bangumi)"));
         httpClient.Timeout = TimeSpan.FromMilliseconds(Configuration.RequestTimeout);
         return httpClient;
@@ -132,7 +132,7 @@ public partial class BangumiApi(OAuthStore store)
 
     public async Task<string?> FollowRedirection(string url, CancellationToken token)
     {
-        // 需要拿到 Location 头，因此关闭自动重定向，与 Jellyfin 版行为一致
+        // 需要拿到 Location 头，因此关闭自动重定向
         using var httpClient = CreateHttpClient(allowAutoRedirect: false);
         using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
         return response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect

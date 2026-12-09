@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 public partial class OAuthUser
 {
@@ -44,11 +44,7 @@ public partial class OAuthUser
         if (isFailed)
         {
             var error = JsonSerializer.Deserialize<OAuthError>(responseBody, Constants.JsonSerializerOptions)!;
-#if EMBY
             throw new HttpRequestException(error.ErrorDescription);
-#else
-            throw new HttpIOException(HttpRequestError.InvalidResponse, error.ErrorDescription);
-#endif
         }
 
         var newUser = JsonSerializer.Deserialize<OAuthUser>(responseBody, Constants.JsonSerializerOptions)!;

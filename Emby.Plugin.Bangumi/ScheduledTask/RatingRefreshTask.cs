@@ -1,25 +1,17 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Tasks;
 using System.Linq;
 
-#if !EMBY
-using Jellyfin.Data.Enums;
-using Jellyfin.Plugin.Bangumi.Archive;
-#endif
 
-namespace Jellyfin.Plugin.Bangumi.ScheduledTask;
+namespace Emby.Plugin.Bangumi.ScheduledTask;
 
-#if EMBY
 public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager library, BangumiApi api)
-#else
-public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager library, BangumiApi api, ArchiveData archive)
-#endif
     : IScheduledTask
 {
     public string Key => "RatingRefreshTask";
@@ -32,12 +24,10 @@ public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager li
         return [];
     }
 
-#if EMBY
     public Task Execute(CancellationToken cancellationToken, IProgress<double> progress)
     {
         return ExecuteAsync(progress, cancellationToken);
     }
-#endif
 
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
@@ -45,15 +35,9 @@ public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager li
         {
             IncludeItemTypes = new[]
             {
-#if EMBY
                 "Movie",
                 "Season",
                 "Series"
-#else
-                BaseItemKind.Movie,
-                BaseItemKind.Season,
-                BaseItemKind.Series
-#endif
             }
         })!.ToArray();
 
@@ -61,10 +45,6 @@ public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager li
 
         var count = 0d;
         var waitTime = TimeSpan.FromSeconds(1);
-#if !EMBY
-        if (archive.Subject.Exists())
-            waitTime = TimeSpan.FromMilliseconds(50);
-#endif
         foreach (var id in idList)
         {
             // report refresh progress
@@ -78,11 +58,7 @@ public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager li
             if (item == null) continue;
 
             // skip item if it was refreshed recently
-#if EMBY
             var dateLastRefreshed = item.DateLastRefreshed.DateTime;
-#else
-            var dateLastRefreshed = item.DateLastRefreshed;
-#endif
 
             if (DateTime.Now.Subtract(dateLastRefreshed).TotalDays < updateMinInterval)
             {
@@ -110,11 +86,7 @@ public class RatingRefreshTask(Logger<RatingRefreshTask> log, ILibraryManager li
 
                 // save item
                 item.CommunityRating = score;
-#if EMBY
                 library.UpdateItem(item, item.GetParent(), ItemUpdateType.MetadataDownload);
-#else
-                await library.UpdateItemAsync(item, item.GetParent(), ItemUpdateType.MetadataDownload, cancellationToken);
-#endif
             }
             catch (Exception e)
             {

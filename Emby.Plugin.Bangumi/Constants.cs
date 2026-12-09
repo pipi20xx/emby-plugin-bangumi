@@ -1,6 +1,6 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public static class Constants
 {

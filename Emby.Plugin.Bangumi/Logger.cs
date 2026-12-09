@@ -1,6 +1,6 @@
 ﻿using MediaBrowser.Model.Logging;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public class Logger<T>(ILogger logger)
 {

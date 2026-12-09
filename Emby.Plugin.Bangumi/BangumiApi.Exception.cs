@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Model.Net;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public partial class BangumiApi
 {

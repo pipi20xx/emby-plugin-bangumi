@@ -1,8 +1,8 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json.Serialization;
-using Jellyfin.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Configuration;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class RelatedSubject
 {

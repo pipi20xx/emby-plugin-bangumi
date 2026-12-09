@@ -5,13 +5,9 @@ using System.Linq;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Jellyfin.Plugin.Bangumi.Configuration;
-#if !EMBY
-using FuzzySharp;
-using Levenshtein = Fastenshtein.Levenshtein;
-#endif
+using Emby.Plugin.Bangumi.Configuration;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class Subject
 {
@@ -133,50 +129,15 @@ public class Subject
 
     public static IEnumerable<Subject> SortBySimilarity(IEnumerable<Subject> list, string keyword)
     {
-#if EMBY
         return list;
-#else
-        var instance = new Levenshtein(keyword);
-        return list
-            .OrderBy(subject =>
-                Math.Min(
-                    instance.DistanceFrom(subject.ChineseName ?? subject.OriginalName),
-                    instance.DistanceFrom(subject.OriginalName)
-                )
-            );
-#endif
     }
 
     public static IEnumerable<(Subject Subject, int Score)> ScoreByFuzz(IEnumerable<Subject> list, string keyword)
     {
-#if EMBY
         return list.Select(x => (x, 100));
-#else
-        keyword = keyword.ToLower();
-
-        return list.Select(subject =>
-            {
-                var chineseNameScore = string.IsNullOrEmpty(subject.ChineseName)
-                    ? 0
-                    : Fuzz.Ratio(subject.ChineseName.ToLower(), keyword);
-                var originalNameScore = Fuzz.Ratio(subject.OriginalName.ToLower(), keyword);
-                var aliasScore = subject.AllAlias?.Select(alias => Fuzz.Ratio(alias.ToLower(), keyword)) ?? [];
-
-                var maxScore = Math.Max(chineseNameScore, Math.Max(originalNameScore, aliasScore.DefaultIfEmpty(int.MinValue).Max()));
-
-                return (Subject: subject, Score: maxScore);
-            });
-#endif
     }
     public static IEnumerable<Subject> SortByFuzzScore(IEnumerable<Subject> list, string keyword, int minScore = 0)
     {
-#if EMBY
         return list;
-#else
-        return ScoreByFuzz(list, keyword)
-            .Where(pair => pair.Score >= minScore)
-            .OrderByDescending(pair => pair.Score)
-            .Select(pair => pair.Subject);
-#endif
     }
 }

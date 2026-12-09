@@ -2,7 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 [SuppressMessage("Design", "CA1044: Properties should not be write only")]
 public partial class OAuthUser

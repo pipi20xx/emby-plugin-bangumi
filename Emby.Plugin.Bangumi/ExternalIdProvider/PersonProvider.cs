@@ -1,15 +1,15 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Utils;
+using Emby.Plugin.Bangumi.Utils;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Providers;
 
-namespace Jellyfin.Plugin.Bangumi.ExternalIdProvider;
+namespace Emby.Plugin.Bangumi.ExternalIdProvider;
 
 public class PersonProvider(BangumiApi api)
     : IRemoteMetadataProvider<Person, PersonLookupInfo>, IHasOrder, IHasSupportedExternalIdentifiers

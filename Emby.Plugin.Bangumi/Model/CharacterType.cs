@@ -1,4 +1,4 @@
-﻿namespace Jellyfin.Plugin.Bangumi.Model;
+﻿namespace Emby.Plugin.Bangumi.Model;
 
 public enum CharacterType
 {

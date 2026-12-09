@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Configuration;
-using Jellyfin.Plugin.Bangumi.Model;
+using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Model;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
@@ -12,7 +12,7 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Providers;
 using Episode = MediaBrowser.Controller.Entities.TV.Episode;
 
-namespace Jellyfin.Plugin.Bangumi.ExternalIdProvider;
+namespace Emby.Plugin.Bangumi.ExternalIdProvider;
 
 public class EpisodeProvider(BangumiApi api, ILogger log) : IRemoteMetadataProvider<Episode, EpisodeInfo>, IHasOrder, IHasSupportedExternalIdentifiers
 {

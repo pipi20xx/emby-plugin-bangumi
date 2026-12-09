@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 public class OAuthError
 {

@@ -7,16 +7,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Model;
-using Jellyfin.Plugin.Bangumi.Utils;
+using Emby.Plugin.Bangumi.Model;
+using Emby.Plugin.Bangumi.Utils;
 using MediaBrowser.Controller.Entities;
-using Person = Jellyfin.Plugin.Bangumi.Model.Person;
-using User = Jellyfin.Plugin.Bangumi.Model.User;
-#if EMBY
+using Person = Emby.Plugin.Bangumi.Model.Person;
+using User = Emby.Plugin.Bangumi.Model.User;
 using HttpRequestOptions = MediaBrowser.Common.Net.HttpRequestOptions;
-#endif
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public partial class BangumiApi
 {
@@ -72,12 +70,7 @@ public partial class BangumiApi
 
                 if (Plugin.Instance.Configuration.SortByFuzzScore)
                 {
-#if EMBY
                     return list;
-#else
-                    return await RankSubjectsByFuzzScore(list, keyword,
-                        Plugin.Instance.Configuration.FuzzyWuzzyScore, GetSubject, token);
-#endif
                 }
 
                 return Subject.SortBySimilarity(list, keyword);
@@ -117,14 +110,6 @@ public partial class BangumiApi
     public async Task<Subject?> GetSubject(int id, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var subject = await archive.Subject.FindById(id, token);
-            if (subject != null)
-                return subject.ToSubject();
-        }
-#endif
         return await Get<Subject>($"{BaseUrl}/v0/subjects/{id}", token);
     }
 
@@ -143,15 +128,6 @@ public partial class BangumiApi
     public async Task<IEnumerable<Episode>?> GetSubjectEpisodeList(int id, EpisodeType? type, double episodeNumber, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var episodeList = (await archive.SubjectEpisodeRelation.GetEpisodes(id, token))
-                .Where(x => x.Type == type || type == null)
-                .Select(x => x.ToEpisode());
-            if (episodeList.Any()) return episodeList;
-        }
-#endif
 
         var result = await GetSubjectEpisodeListWithOffset(id, type, 0, token);
         if (result == null)
@@ -271,14 +247,6 @@ public partial class BangumiApi
     public async Task<IEnumerable<RelatedSubject>?> GetRelatedSubjects(int id, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var relations = await archive.SubjectRelations.Get(id, token);
-            if (relations.Any())
-                return relations;
-        }
-#endif
         return await Get<IEnumerable<RelatedSubject>>($"{BaseUrl}/v0/subjects/{id}/subjects", token);
     }
 
@@ -492,12 +460,6 @@ public partial class BangumiApi
         if (id <= 0) return [];
 
         IEnumerable<RelatedCharacter>? characters = null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            characters = await archive.SubjectCharacterRelation.Get(id, token);
-        }
-#endif
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
         return characters?
@@ -515,14 +477,6 @@ public partial class BangumiApi
     public async Task<IEnumerable<RelatedPerson>?> GetSubjectPersons(int id, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var relatedPerson = await archive.SubjectPersonRelation.Get(id, token);
-            if (relatedPerson.Any())
-                return relatedPerson;
-        }
-#endif
         return await Get<IEnumerable<RelatedPerson>>($"{BaseUrl}/v0/subjects/{id}/persons", token);
     }
 
@@ -545,30 +499,12 @@ public partial class BangumiApi
     public async Task<Episode?> GetEpisode(int id, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var episode = await archive.Episode.FindById(id, token);
-            if (episode != null && DateTime.TryParse(episode.AirDate, out var airDate))
-                if (_plugin.Configuration.DaysBeforeUsingArchiveData == 0 ||
-                    airDate < DateTime.Now.Subtract(TimeSpan.FromDays(_plugin.Configuration.DaysBeforeUsingArchiveData)))
-                    return episode.ToEpisode();
-        }
-#endif
         return await Get<Episode>($"{BaseUrl}/v0/episodes/{id}", token);
     }
 
     public async Task<PersonDetail?> GetPerson(int id, CancellationToken token)
     {
         if (id <= 0) return null;
-#if !EMBY
-        if (!IsFreshMetadataRefresh)
-        {
-            var person = await archive.Person.FindById(id, token);
-            if (person != null)
-                return person.ToPersonDetail();
-        }
-#endif
         return await Get<PersonDetail>($"{BaseUrl}/v0/persons/{id}", token);
     }
 
@@ -611,7 +547,6 @@ public partial class BangumiApi
 
     public async Task UpdateEpisodeStatus(string accessToken, int episodeId, EpisodeCollectionType status, CancellationToken token)
     {
-#if EMBY
         var options = new HttpRequestOptions
         {
             Url = $"{BaseUrl}/v0/users/-/collections/-/episodes/{episodeId}",
@@ -620,10 +555,5 @@ public partial class BangumiApi
             ThrowOnErrorResponse = false
         };
         await Send("PUT", options, token);
-#else
-        var request = new HttpRequestMessage(HttpMethod.Put, $"{BaseUrl}/v0/users/-/collections/-/episodes/{episodeId}");
-        request.Content = new JsonContent(new EpisodeCollectionInfo { Type = status });
-        await Send(request, accessToken, token);
-#endif
     }
 }

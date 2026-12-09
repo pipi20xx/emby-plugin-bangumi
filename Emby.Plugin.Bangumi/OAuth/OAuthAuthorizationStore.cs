@@ -1,8 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 public sealed class OAuthAuthorizationStore
 {

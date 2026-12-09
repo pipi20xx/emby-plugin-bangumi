@@ -1,8 +1,8 @@
-using MediaBrowser.Controller.Entities.TV;
+﻿using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 
-namespace Jellyfin.Plugin.Bangumi.Extension;
+namespace Emby.Plugin.Bangumi.Extension;
 
 public class ExternalSeasonId : IExternalId, IHasWebsite
 {

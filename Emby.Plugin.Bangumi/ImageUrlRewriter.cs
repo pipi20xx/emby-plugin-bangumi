@@ -1,8 +1,8 @@
-using System;
-using Jellyfin.Plugin.Bangumi.Utils;
+﻿using System;
+using Emby.Plugin.Bangumi.Utils;
 using MediaBrowser.Controller.Entities;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 /// <summary>
 /// 图片地址改写：把 Bangumi 图片域名（lain.bgm.tv 等）替换成用户配置的「图片反代地址」。

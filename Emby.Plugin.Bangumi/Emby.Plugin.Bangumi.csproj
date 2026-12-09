@@ -3,8 +3,10 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>12.0</LangVersion>
-    <RootNamespace>Jellyfin.Plugin.Bangumi</RootNamespace>
+    <RootNamespace>Emby.Plugin.Bangumi</RootNamespace>
     <DefineConstants>EMBY</DefineConstants>
+    <!-- DTO 集合可变性（CA2227）与自定义 HttpClient/证书处理（CA5399/CA5400）为本插件有意为之 -->
+    <NoWarn>$(NoWarn);CA2227;CA5399;CA5400</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,14 +1,10 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 using MediaBrowser.Controller.Entities;
-#if EMBY
 using PersonEntityType = MediaBrowser.Model.Entities.PersonType;
-#else
-using Jellyfin.Data.Enums;
-#endif
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class RelatedCharacter
 {
@@ -38,11 +34,7 @@ public class RelatedCharacter
                 Name = actor.Name,
                 Role = Name,
                 ImageUrl = actor.DefaultImage,
-#if EMBY
                 Type = PersonEntityType.Actor
-#else
-                Type = PersonKind.Actor
-#endif
             };
             info.ProviderIds.Add(Constants.ProviderName, $"{actor.Id}");
             return info;

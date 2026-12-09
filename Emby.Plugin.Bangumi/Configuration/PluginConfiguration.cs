@@ -1,7 +1,7 @@
-using System.Linq;
+﻿using System.Linq;
 using MediaBrowser.Model.Plugins;
 
-namespace Jellyfin.Plugin.Bangumi.Configuration;
+namespace Emby.Plugin.Bangumi.Configuration;
 
 public enum TranslationPreferenceType
 {
@@ -18,20 +18,7 @@ public enum EpisodeParserType
 
 public class PluginConfiguration : BasePluginConfiguration
 {
-#if !EMBY
-    public bool EnableUserSettingsInjection { get; set; }
-#endif
 
-#if !EMBY
-    // Missing episode providers and their settings are only available in Jellyfin.
-    public bool ImportMissingEpisodes { get; set; }
-
-    public bool ImportUnairedEpisodes { get; set; }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1819:Properties should not return arrays",
-        Justification = "This serialized configuration property is an editable array of media library IDs.")]
-    public string[] EnabledMissingEpisodeLibraries { get; set; } = [];
-#endif
 
     public TranslationPreferenceType TranslationPreference { get; set; } = TranslationPreferenceType.Chinese;
 

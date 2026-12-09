@@ -1,6 +1,6 @@
-using System;
+﻿using System;
 
-namespace Jellyfin.Plugin.Bangumi.Utils;
+namespace Emby.Plugin.Bangumi.Utils;
 
 internal static class ImageUrlNormalizer
 {

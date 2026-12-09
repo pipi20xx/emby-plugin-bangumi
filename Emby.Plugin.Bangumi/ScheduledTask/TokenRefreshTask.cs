@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.OAuth;
+using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Model.Tasks;
 
-namespace Jellyfin.Plugin.Bangumi.ScheduledTask;
+namespace Emby.Plugin.Bangumi.ScheduledTask;
 
 public class TokenRefreshTask(BangumiApi api, OAuthStore store, Logger<TokenRefreshTask> logger)
     : IScheduledTask
@@ -22,23 +22,17 @@ public class TokenRefreshTask(BangumiApi api, OAuthStore store, Logger<TokenRefr
         [
             new TaskTriggerInfo
             {
-#if EMBY
                 Type = TaskTriggerInfo.TriggerInterval,
-#else
-                Type = TaskTriggerInfoType.IntervalTrigger,
-#endif
                 IntervalTicks = TimeSpan.FromDays(1).Ticks,
                 MaxRuntimeTicks = TimeSpan.FromMinutes(10).Ticks
             }
         ];
     }
 
-#if EMBY
     public Task Execute(CancellationToken cancellationToken, IProgress<double> progress)
     {
         return ExecuteAsync(progress, cancellationToken);
     }
-#endif
 
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {

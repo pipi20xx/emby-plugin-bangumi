@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Linq;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Entities;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 /// <summary>
 /// 启动时把库里已存在的「远程图片地址」中的 Bangumi 图片域名（lain.bgm.tv 等）改写成

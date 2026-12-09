@@ -5,7 +5,7 @@ using System.IO.Enumeration;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace Jellyfin.Plugin.Bangumi.Model;
+namespace Emby.Plugin.Bangumi.Model;
 
 public class LocalConfiguration
 {

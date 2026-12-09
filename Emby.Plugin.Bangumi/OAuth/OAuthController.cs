@@ -10,7 +10,7 @@ using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Services;
 
-namespace Jellyfin.Plugin.Bangumi.OAuth;
+namespace Emby.Plugin.Bangumi.OAuth;
 
 public class AuthState
 {
@@ -106,7 +106,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
     }
 
     /// <summary>
-    /// 手动填入 Access Token 授权（与 Jellyfin 满血版一致）。
+    /// 手动填入 Access Token 授权。
     /// 用 token 向 BGM 换取身份信息，无法自动续期，因此 RefreshToken 置空。
     /// </summary>
     public async Task Post(SetAccessToken request)

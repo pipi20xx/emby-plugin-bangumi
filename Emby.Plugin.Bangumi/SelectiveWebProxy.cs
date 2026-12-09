@@ -1,7 +1,7 @@
-using System;
+﻿using System;
 using System.Net;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 /// <summary>
 /// 进程级默认代理选择器：只把 Bangumi 相关域名（bgm.tv / *.bgm.tv，例如图片站 lain.bgm.tv）

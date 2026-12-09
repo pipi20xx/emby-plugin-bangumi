@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Configuration;
-using Jellyfin.Plugin.Bangumi.Model;
-using Jellyfin.Plugin.Bangumi.OAuth;
+using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Model;
+using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
@@ -15,10 +15,10 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Globalization;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Querying;
-using CollectionType = Jellyfin.Plugin.Bangumi.Model.CollectionType;
+using CollectionType = Emby.Plugin.Bangumi.Model.CollectionType;
 using User = MediaBrowser.Controller.Entities.User;
 
-namespace Jellyfin.Plugin.Bangumi;
+namespace Emby.Plugin.Bangumi;
 
 public class PlaybackScrobbler : IServerEntryPoint
 {

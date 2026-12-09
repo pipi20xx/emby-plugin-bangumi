@@ -1,17 +1,17 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Plugin.Bangumi.Configuration;
-using Jellyfin.Plugin.Bangumi.Model;
+using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Model;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Providers;
 
-namespace Jellyfin.Plugin.Bangumi.ExternalIdProvider;
+namespace Emby.Plugin.Bangumi.ExternalIdProvider;
 
 public class SeasonProvider(BangumiApi api, ILogger log)
     : IRemoteMetadataProvider<Season, SeasonInfo>, IHasOrder, IHasSupportedExternalIdentifiers
