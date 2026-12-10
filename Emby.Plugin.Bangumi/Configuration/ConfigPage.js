@@ -85,8 +85,20 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function loadArchiveStatus() {
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Archive/Status')).then(function (res) {
+                var running = res && (res.Running === true || res.running === true);
+                var progress = (res && (res.Progress || res.progress)) || 0;
+                if (running) {
+                    setArchiveStatusText('正在更新离线库… ' + Math.round(progress) + '%');
+                    setTimeout(loadArchiveStatus, 3000);
+                    return;
+                }
                 if (!res || !(res.Exists === true || res.exists === true)) {
-                    setArchiveStatusText('未下载（' + ((res && (res.Path || res.path)) || '-') + '）');
+                    var msg = res && (res.Message || res.message);
+                    if (msg) {
+                        setArchiveStatusText('未就绪：' + msg);
+                    } else {
+                        setArchiveStatusText('未下载（' + ((res && (res.Path || res.path)) || '-') + '）');
+                    }
                     return;
                 }
                 var size = res.Size || res.size || 0;
@@ -94,7 +106,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 var ver = res.Version || res.version;
                 var verText = ver ? (ver.Id || ver.id || '-') : '-';
                 var time = res.Time || res.time;
-                setArchiveStatusText('已下载 · 版本 ' + verText + ' · ' + mb + ' MB' + (time ? ' · ' + new Date(time).toLocaleString() : ''));
+                setArchiveStatusText('已就绪 · 版本 ' + verText + ' · ' + mb + ' MB' + (time ? ' · ' + new Date(time).toLocaleString() : ''));
             }, function () {
                 setArchiveStatusText('状态读取失败');
             });
@@ -105,7 +117,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             setArchiveStatusText('正在后台更新，请稍后刷新状态…');
             ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Update'), dataType: 'json' })
                 .then(function () {
-                    setTimeout(loadArchiveStatus, 5000);
+                    setTimeout(loadArchiveStatus, 2000);
                 }, function (err) {
                     setArchiveStatusText('更新失败：' + (err && err.message ? err.message : '未知错误'));
                 });

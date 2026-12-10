@@ -73,6 +73,33 @@ public partial class BangumiApi(OAuthStore store)
     }
 
     /// <summary>
+    /// 下载大文件到磁盘（流式，避免整包占用内存），带进度回调；走插件代理。
+    /// </summary>
+    public async Task FetchToFile(string url, string filePath, IProgress<double>? progress, CancellationToken token)
+    {
+        using var client = CreateHttpClient();
+        client.Timeout = TimeSpan.FromMinutes(30);
+        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+
+        var total = response.Content.Headers.ContentLength ?? -1L;
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var target = File.Create(filePath);
+        var buffer = new byte[81920];
+        long read = 0;
+        int count;
+        while ((count = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+        {
+            await target.WriteAsync(buffer.AsMemory(0, count), token);
+            read += count;
+            if (total > 0)
+                progress?.Report((double)read / total);
+        }
+
+        await target.FlushAsync(token);
+    }
+
+    /// <summary>
     /// 创建带代理的 HTTP 客户端。配置了 <c>ProxyServerUrl</c> 时使用指定代理，
     /// 否则不使用代理（也不使用系统代理或环境变量）。
     /// </summary>

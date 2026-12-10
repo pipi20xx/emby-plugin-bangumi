@@ -40,6 +40,9 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
         var exists = false;
         string? path = null;
         object? version = null;
+        var running = ArchiveSyncService.IsRunning;
+        var progress = ArchiveSyncService.Progress;
+        var message = ArchiveSyncService.LastMessage;
 
         if (archive != null)
         {
@@ -47,7 +50,6 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
             var dir = new DirectoryInfo(archive.BasePath);
             if (dir.Exists)
             {
-                exists = true;
                 foreach (var info in dir.GetFileSystemInfos("*", SearchOption.AllDirectories))
                 {
                     if (time == null || info.LastWriteTime > time)
@@ -57,6 +59,9 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
                 }
             }
 
+            // 只有版本文件、数据文件与关系索引都存在，才算“已就绪”。
+            exists = archive.IsReady();
+
             var current = await archive.ReadVersion(CancellationToken.None);
             if (current != null)
                 version = new { current.Id, current.UpdateTime, current.Size };
@@ -65,10 +70,13 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
         await WriteJson(new
         {
             Exists = exists,
+            Running = running,
+            Progress = progress,
             Path = path,
             Size = size,
             Time = time,
-            Version = version
+            Version = version,
+            Message = message
         });
     }
 

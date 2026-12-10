@@ -19,11 +19,51 @@ public static class ArchiveSyncService
     private const string ArchiveReleaseUrl = "https://raw.githubusercontent.com/bangumi/Archive/master/aux/latest.json";
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly object StateLock = new();
+
+    private static double _progress;
+    private static bool _running;
+    private static string? _lastMessage;
+    private static DateTime? _lastFinished;
+
+    public static bool IsRunning
+    {
+        get { lock (StateLock) return _running; }
+    }
+
+    public static double Progress
+    {
+        get { lock (StateLock) return _progress; }
+    }
+
+    public static string? LastMessage
+    {
+        get { lock (StateLock) return _lastMessage; }
+    }
+
+    public static DateTime? LastFinished
+    {
+        get { lock (StateLock) return _lastFinished; }
+    }
 
     public static async Task<ArchiveUpdateResult> RunAsync(BangumiApi api, ArchiveData archive, ILogger log,
         IProgress<double>? progress, CancellationToken token)
     {
+        lock (StateLock)
+        {
+            _running = true;
+            _progress = 0;
+            _lastMessage = null;
+        }
+
+        void Report(double value)
+        {
+            lock (StateLock) _progress = value;
+            progress?.Report(value);
+        }
+
         await Gate.WaitAsync(token).ConfigureAwait(false);
+        string? tempZip = null;
         try
         {
             Directory.CreateDirectory(archive.BasePath);
@@ -35,17 +75,21 @@ public static class ArchiveSyncService
             {
                 await archive.CleanupObsoleteIndexes(version, token);
                 log.Info($"bangumi archive {version.Id} 已是最新");
-                progress?.Report(100);
-                return new ArchiveUpdateResult(false, $"离线库已是最新（{version.Id}）", version);
+                Report(100);
+                var same = new ArchiveUpdateResult(false, $"离线库已是最新（{version.Id}）", version);
+                SetFinished(same.Message);
+                return same;
             }
 
-            progress?.Report(5);
+            Report(3);
             log.Info($"开始下载离线库：{meta.DownloadUrl}");
-            var downloadProgress = new Progress<double>(value => progress?.Report(5D + 55D * value));
-            using var memoryStream = await api.FetchStream(meta.DownloadUrl, downloadProgress, token);
-            log.Info($"离线库下载完成，大小 {memoryStream.Length} 字节");
+            tempZip = Path.Join(archive.TempPath, $"dump-{Path.GetRandomFileName()}.zip");
+            var downloadProgress = new Progress<double>(value => Report(3D + 60D * value));
+            await api.FetchToFile(meta.DownloadUrl, tempZip, downloadProgress, token);
+            log.Info($"离线库下载完成：{tempZip}");
 
-            using var zipStream = new ZipArchive(memoryStream, ZipArchiveMode.Read);
+            using var zipStream = new ZipArchive(File.OpenRead(tempZip), ZipArchiveMode.Read);
+            Report(65);
 
             string[] requiredRelations =
                 ["subject-characters.jsonlines", "person-characters.jsonlines", "subject-relations.jsonlines", "subject-persons.jsonlines"];
@@ -81,7 +125,7 @@ public static class ArchiveSyncService
                 await newStore.Move(archive.BasePath, fileName);
 
                 completed++;
-                progress?.Report(65D + 30D * completed / archive.Stores.Count);
+                Report(65D + 30D * completed / archive.Stores.Count);
             }
 
             await archive.SubjectCharacterRelation.GenerateIndex(zipStream, token);
@@ -89,23 +133,52 @@ public static class ArchiveSyncService
             await archive.SubjectEpisodeRelation.GenerateIndex(token);
             await archive.SubjectPersonRelation.GenerateIndex(zipStream, token);
 
+            // 先关闭 zip（其底层 FileStream 持有 tempZip），否则 Windows 下无法删除临时目录。
+            zipStream.Dispose();
+
             log.Info("清理临时文件");
             if (Directory.Exists(archive.TempPath))
                 Directory.Delete(archive.TempPath, true);
 
             await archive.SaveVersion(version, token);
             await archive.CleanupObsoleteIndexes(version, token);
-            progress?.Report(100);
-            return new ArchiveUpdateResult(true, $"离线库已更新到 {version.Id}", version);
+            Report(100);
+            var ok = new ArchiveUpdateResult(true, $"离线库已更新到 {version.Id}", version);
+            SetFinished(ok.Message);
+            return ok;
         }
         catch (Exception ex)
         {
             log.Error($"离线库更新失败: {ex.Message}");
-            return new ArchiveUpdateResult(false, ex.Message, null);
+            var fail = new ArchiveUpdateResult(false, ex.Message, null);
+            SetFinished(fail.Message);
+            return fail;
         }
         finally
         {
+            if (tempZip != null)
+            {
+                try
+                {
+                    if (File.Exists(tempZip)) File.Delete(tempZip);
+                }
+                catch
+                {
+                    // 忽略
+                }
+            }
+
+            lock (StateLock) _running = false;
             Gate.Release();
+        }
+    }
+
+    private static void SetFinished(string? message)
+    {
+        lock (StateLock)
+        {
+            _lastMessage = message;
+            _lastFinished = DateTime.UtcNow;
         }
     }
 

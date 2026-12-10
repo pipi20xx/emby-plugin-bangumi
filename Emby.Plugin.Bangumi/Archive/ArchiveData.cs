@@ -56,6 +56,16 @@ public class ArchiveData
         }
     }
 
+    public bool IsReady()
+    {
+        return File.Exists(VersionPath) &&
+               Stores.All(store => store.Exists()) &&
+               SubjectCharacterRelation.Exists() &&
+               SubjectRelations.Exists() &&
+               SubjectEpisodeRelation.Exists() &&
+               SubjectPersonRelation.Exists();
+    }
+
     public async Task<ArchiveVersion?> ReadVersion(CancellationToken token = default)
     {
         if (!File.Exists(VersionPath))
