@@ -83,15 +83,13 @@ public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasO
             stream.Position = 0;
 
             var result = new DynamicImageResponse { Stream = stream };
-            var mediaType = response.Content.Headers.ContentType?.MediaType;
-            if (!string.IsNullOrWhiteSpace(mediaType))
-                result.SetFormatFromMimeType(mediaType);
-            PluginLog.Write("图片", $"封面 {imageUrl}", true, sw.ElapsedMilliseconds);
+            result.SetFormatFromMimeType(ImageMimeHelper.Resolve(response.Content.Headers.ContentType?.MediaType, imageUrl));
+            PluginLog.Write("图片", $"封面 {imageUrl}（{PluginLog.ProxyText()}）", true, sw.ElapsedMilliseconds);
             return result;
         }
         catch (Exception ex)
         {
-            PluginLog.Write("图片", $"封面下载失败：{ex.Message}", false);
+            PluginLog.Write("图片", $"封面下载失败：{ex.Message}（{PluginLog.ProxyText()}）", false);
             return new DynamicImageResponse();
         }
     }

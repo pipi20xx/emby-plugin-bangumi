@@ -85,8 +85,17 @@ public partial class BangumiApi
         if (UseArchive && ArchiveStore is { } archiveData)
         {
             var archived = await archiveData.Subject.FindById(id, token);
-            if (archived != null) return archived.ToSubject();
-            if (ArchiveOnly) return null;
+            if (archived != null)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"命中条目 #{id}");
+                return archived.ToSubject();
+            }
+            if (ArchiveOnly)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中条目 #{id}（仅离线，返回空）", false);
+                return null;
+            }
+            if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中条目 #{id} → 走在线");
         }
         return await Get<Subject>($"{BaseUrl}/v0/subjects/{id}", token);
     }
@@ -113,8 +122,17 @@ public partial class BangumiApi
                 .Where(x => type == null || x.Type == type)
                 .Select(x => x.ToEpisode())
                 .ToList();
-            if (archivedEpisodes.Count > 0) return archivedEpisodes;
-            if (ArchiveOnly) return [];
+            if (archivedEpisodes.Count > 0)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"命中剧集列表 #{id}（{archivedEpisodes.Count} 集）");
+                return archivedEpisodes;
+            }
+            if (ArchiveOnly)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中剧集列表 #{id}（仅离线）", false);
+                return [];
+            }
+            if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中剧集列表 #{id} → 走在线");
         }
 
         var result = await GetSubjectEpisodeListWithOffset(id, type, 0, token);
@@ -513,7 +531,16 @@ public partial class BangumiApi
                 var recent = ArchiveMode == ArchiveUsageMode.PreferArchive && days > 0
                     && DateTime.TryParse(archived.AirDate, out var airDate)
                     && airDate >= DateTime.Now.AddDays(-days);
-                if (!recent) return archived.ToEpisode();
+                if (!recent)
+                {
+                    if (PluginLog.Enabled) PluginLog.Write("离线库", $"命中剧集 #{id}");
+                    return archived.ToEpisode();
+                }
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"剧集 #{id} 属于最近 {days} 天更新 → 走在线");
+            }
+            else if (PluginLog.Enabled)
+            {
+                PluginLog.Write("离线库", $"未命中剧集 #{id}{(ArchiveOnly ? "（仅离线）" : " → 走在线")}", !ArchiveOnly);
             }
             if (ArchiveOnly) return null;
         }
@@ -526,8 +553,17 @@ public partial class BangumiApi
         if (UseArchive && ArchiveStore is { } archiveData)
         {
             var archived = await archiveData.Person.FindById(id, token);
-            if (archived != null) return archived.ToPersonDetail();
-            if (ArchiveOnly) return null;
+            if (archived != null)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"命中人物 #{id}");
+                return archived.ToPersonDetail();
+            }
+            if (ArchiveOnly)
+            {
+                if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中人物 #{id}（仅离线）", false);
+                return null;
+            }
+            if (PluginLog.Enabled) PluginLog.Write("离线库", $"未命中人物 #{id} → 走在线");
         }
         return await Get<PersonDetail>($"{BaseUrl}/v0/persons/{id}", token);
     }
