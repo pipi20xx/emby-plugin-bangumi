@@ -72,6 +72,7 @@ public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasO
 
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             using var httpClient = api.GetHttpClient();
             using var response = await httpClient.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -85,10 +86,12 @@ public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasO
             var mediaType = response.Content.Headers.ContentType?.MediaType;
             if (!string.IsNullOrWhiteSpace(mediaType))
                 result.SetFormatFromMimeType(mediaType);
+            PluginLog.Write("图片", $"封面 {imageUrl}", true, sw.ElapsedMilliseconds);
             return result;
         }
-        catch
+        catch (Exception ex)
         {
+            PluginLog.Write("图片", $"封面下载失败：{ex.Message}", false);
             return new DynamicImageResponse();
         }
     }

@@ -112,6 +112,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
         await info.Refresh(api.GetHttpClient());
         await info.GetProfile(api);
         store.Save();
+        PluginLog.Write("授权", "刷新令牌成功");
     }
 
     /// <summary>
@@ -153,6 +154,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
         store.Load();
         store.Set(user.Id, result);
         store.Save();
+        PluginLog.Write("授权", $"手动 Token 授权成功：{result.NickName ?? result.UserName}");
     }
 
     public void Delete(DeAuth deAuth)
@@ -161,6 +163,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
         store.Load();
         store.Delete(user.Id);
         store.Save();
+        PluginLog.Write("授权", "取消授权");
     }
 
     public void Get(Redirect redirect)
@@ -218,6 +221,7 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
             store.Load();
             store.Set(oAuth.user, result);
             store.Save();
+            PluginLog.Write("授权", $"OAuth 授权成功：{result.NickName}");
         }
         catch (Exception e)
         {

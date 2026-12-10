@@ -145,6 +145,44 @@
             .bangumi-field-desc {
                 margin-top: 4px;
             }
+
+            /* ---------- 操作日志 ---------- */
+            .bangumi-log-list {
+                max-height: 50vh;
+                overflow: auto;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 4px;
+                padding: 8px;
+                font-family: ui-monospace, Consolas, Menlo, monospace;
+                font-size: 0.85em;
+                background: rgba(0, 0, 0, 0.2);
+            }
+
+            .bangumi-log-row {
+                display: flex;
+                gap: 8px;
+                padding: 2px 0;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            }
+
+            .bangumi-log-row.err {
+                color: #ff8a80;
+            }
+
+            .bangumi-log-time {
+                opacity: 0.6;
+                white-space: nowrap;
+            }
+
+            .bangumi-log-cat {
+                min-width: 70px;
+                opacity: 0.85;
+            }
+
+            .bangumi-log-msg {
+                flex: 1;
+                word-break: break-all;
+            }
         </style>
 
         <div class="bangumi-tabbar" role="tablist">
@@ -153,6 +191,7 @@
             <button class="bangumi-tab" data-tab="metadata" type="button">元数据</button>
             <button class="bangumi-tab" data-tab="archive" type="button">离线数据库</button>
             <button class="bangumi-tab" data-tab="update" type="button">插件更新</button>
+            <button class="bangumi-tab" data-tab="logs" type="button">日志</button>
         </div>
 
         <form id="bangumiConfigurationForm">
@@ -506,6 +545,47 @@
                         可选，仅用于「检测更新」调用 GitHub API 时提高速率限额（未认证 60 次/小时）。一般无需填写；
                         若频繁提示限流（403），再填一个只读 token 即可。
                     </div>
+                </div>
+            </div>
+
+            <!-- ==================== 日志 ==================== -->
+            <div class="bangumi-tab-panel hide" data-tab="logs">
+                <div class="verticalSection verticalSection">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">操作日志</h2>
+                    </div>
+                </div>
+                <div class="fieldDescription bangumi-field-desc" style="margin-bottom: 16px">
+                    默认关闭。开启后记录插件的关键操作与外部访问，便于排查问题：
+                    <strong>外部 API 访问</strong>（方法 / 地址 / 状态码 / 耗时 / 是否走代理）、<strong>图片下载</strong>、
+                    <strong>授权</strong>、<strong>离线库更新</strong>、<strong>插件更新</strong>。
+                    日志只保存在内存中（最多 1000 条），<strong>重启 Emby 后清空</strong>；关闭开关后不再记录。
+                </div>
+                <div class="selectContainer">
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableActionLog" is="emby-checkbox" type="checkbox" />
+                            <span>开启操作日志</span>
+                        </label>
+                        <div class="fieldDescription">开启后会记录外部 API 与代理使用情况；对性能影响很小，默认关闭。</div>
+                    </div>
+                </div>
+                <div class="fieldDescription">状态：<span id="bangumi-log-status">-</span></div>
+                <div style="margin-top: 8px; margin-bottom: 8px">
+                    <button class="raised emby-button" id="bangumi-log-refresh" is="emby-button" type="button">
+                        <span>刷新</span>
+                    </button>
+                    <button
+                        class="raised emby-button"
+                        id="bangumi-log-clear"
+                        is="emby-button"
+                        type="button"
+                        style="margin-left: 8px">
+                        <span>清空日志</span>
+                    </button>
+                </div>
+                <div class="bangumi-log-list" id="bangumi-log-list">
+                    <div class="fieldDescription">加载中…</div>
                 </div>
             </div>
         </form>

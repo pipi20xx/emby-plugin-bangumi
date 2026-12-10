@@ -277,21 +277,36 @@ public partial class BangumiApi(OAuthStore store)
 
     public async Task<string> Send(string method, HttpRequestOptions options, CancellationToken token)
     {
-        using var httpClient = GetHttpClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), options.Url);
-        if (options.RequestHttpContent != null)
-            request.Content = options.RequestHttpContent;
-        if (options.RequestHeaders != null)
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        try
         {
-            foreach (var (key, value) in options.RequestHeaders)
-                request.Headers.TryAddWithoutValidation(key, value);
-        }
+            using var httpClient = GetHttpClient();
+            using var request = new HttpRequestMessage(new HttpMethod(method), options.Url);
+            if (options.RequestHttpContent != null)
+                request.Content = options.RequestHttpContent;
+            if (options.RequestHeaders != null)
+            {
+                foreach (var (key, value) in options.RequestHeaders)
+                    request.Headers.TryAddWithoutValidation(key, value);
+            }
 
-        using var response = await httpClient.SendAsync(request, token);
-        var responseInfo = await ToResponseInfo(response, token);
-        if (responseInfo.StatusCode >= HttpStatusCode.MovedPermanently) await HandleHttpException(responseInfo);
-        using var stream = new StreamReader(responseInfo.Content);
-        return await stream.ReadToEndAsync();
+            using var response = await httpClient.SendAsync(request, token);
+            var responseInfo = await ToResponseInfo(response, token);
+            var status = (int)responseInfo.StatusCode;
+            if (responseInfo.StatusCode >= HttpStatusCode.MovedPermanently)
+                await HandleHttpException(responseInfo);
+
+            if (PluginLog.Enabled)
+                PluginLog.Write("API", $"{method} {options.Url} → {status}（{PluginLog.ProxyText()}）", status < 400, stopwatch.ElapsedMilliseconds);
+            using var stream = new StreamReader(responseInfo.Content);
+            return await stream.ReadToEndAsync();
+        }
+        catch (Exception ex)
+        {
+            if (PluginLog.Enabled)
+                PluginLog.Write("API", $"{method} {options.Url} → 失败：{ex.Message}（{PluginLog.ProxyText()}）", false, stopwatch.ElapsedMilliseconds);
+            throw;
+        }
     }
 
     public Task<T?> Get<T>(string url, CancellationToken token)

@@ -60,6 +60,7 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
 
         try
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             using var httpClient = api.GetHttpClient();
             using var response = await httpClient.GetAsync(imageUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -73,10 +74,12 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
             var mediaType = response.Content.Headers.ContentType?.MediaType;
             if (!string.IsNullOrWhiteSpace(mediaType))
                 result.SetFormatFromMimeType(mediaType);
+            PluginLog.Write("图片", $"人物头像 {imageUrl}", true, sw.ElapsedMilliseconds);
             return result;
         }
-        catch
+        catch (Exception ex)
         {
+            PluginLog.Write("图片", $"人物头像下载失败：{ex.Message}", false);
             return new DynamicImageResponse();
         }
     }

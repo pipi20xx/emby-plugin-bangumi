@@ -94,6 +94,7 @@ public static class ArchiveSyncService
             var threads = Plugin.Instance?.Configuration?.ArchiveDownloadThreads ?? 4;
             threads = Math.Max(1, Math.Min(threads, 16));
             log.Info($"离线库更新开始：代理={(string.IsNullOrWhiteSpace(proxy) ? "未配置（直连）" : proxy)}，下载线程={threads}");
+            PluginLog.Write("离线库", $"开始更新：代理={(string.IsNullOrWhiteSpace(proxy) ? "直连" : proxy)}，线程={threads}");
 
             var meta = await GetLatestArchiveMeta(api, ct);
             var version = new ArchiveVersion(meta.Id, meta.UpdateTime, meta.Size);
@@ -113,6 +114,7 @@ public static class ArchiveSyncService
             var downloadProgress = new Progress<double>(value => Report(3D + 60D * value));
             await api.FetchToFileParallel(meta.DownloadUrl, tempZip, threads, downloadProgress, ct);
             log.Info($"离线库下载完成：{tempZip}");
+            PluginLog.Write("离线库", $"下载完成：{new FileInfo(tempZip).Length / 1048576.0:F1} MB（{PluginLog.ProxyText()}）");
 
             // 完整性校验：官方 latest.json 带 sha256 digest。
             if (!string.IsNullOrWhiteSpace(meta.Digest))
@@ -200,6 +202,7 @@ public static class ArchiveSyncService
                 $"离线库已更新到 {finalVersion.Id}（条目 {subjectCount} / 剧集 {episodeCount} / 人物 {personCount} / 角色 {characterCount}）",
                 finalVersion);
             SetFinished(ok.Message);
+            PluginLog.Write("离线库", ok.Message);
             return ok;
         }
         catch (OperationCanceledException)
@@ -207,6 +210,7 @@ public static class ArchiveSyncService
             log.Info("离线库更新已取消");
             var canceled = new ArchiveUpdateResult(false, "已取消", null);
             SetFinished("已取消");
+            PluginLog.Write("离线库", "更新已取消", false);
             return canceled;
         }
         catch (Exception ex)
@@ -214,6 +218,7 @@ public static class ArchiveSyncService
             log.Error($"离线库更新失败: {ex}");
             var fail = new ArchiveUpdateResult(false, ex.Message, null);
             SetFinished(fail.Message);
+            PluginLog.Write("离线库", $"更新失败：{ex.Message}", false);
             return fail;
         }
         finally

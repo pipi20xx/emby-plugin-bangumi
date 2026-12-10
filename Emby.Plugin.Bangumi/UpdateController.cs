@@ -74,6 +74,11 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
             }
         }
 
+        if (request.remote)
+            PluginLog.Write("插件更新",
+                error == null ? $"检测更新：当前 {current}，最新 {latestVersion ?? "-"}" : $"检测更新失败：{error}",
+                error == null);
+
         await WriteJson(new
         {
             CurrentVersion = current.ToString(),
@@ -160,6 +165,7 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
             log.Error($"Bangumi 应用更新失败: {ex.Message}");
         }
 
+        PluginLog.Write("插件更新", message, success);
         await WriteJson(new { Success = success, Message = message, Version = version });
     }
 

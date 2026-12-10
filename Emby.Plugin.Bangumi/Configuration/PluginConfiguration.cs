@@ -100,4 +100,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// 离线库下载线程数（分段多线程）。1 表示单线程；默认 4，建议 2-8。
     /// </summary>
     public int ArchiveDownloadThreads { get; set; } = 4;
+
+    /// <summary>
+    /// 是否开启操作日志（记录外部 API 访问、代理使用、授权/离线库/更新等操作）。默认关闭。
+    /// 日志仅保存在内存中（最多 1000 条），重启 Emby 后清空。
+    /// </summary>
+    public bool EnableActionLog { get; set; } = false;
 }

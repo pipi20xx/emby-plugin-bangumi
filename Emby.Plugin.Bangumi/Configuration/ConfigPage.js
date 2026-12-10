@@ -11,6 +11,12 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         var archiveLastTime = 0;
         var archiveStartTime = 0;
 
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+
         function windowMessageHandler(e) {
             if (e.data === 'BANGUMI-OAUTH-COMPLETE') {
                 wrapLoading(loadOAuthState());
@@ -215,6 +221,44 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 });
         }
 
+        function loadLogs() {
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Logs')).then(function (res) {
+                var statusEl = container.querySelector('#bangumi-log-status');
+                var list = container.querySelector('#bangumi-log-list');
+                if (!statusEl || !list) return;
+                var enabled = res && (res.Enabled === true || res.enabled === true);
+                var proxy = res && (res.Proxy || res.proxy);
+                var entries = (res && (res.Entries || res.entries)) || [];
+                statusEl.textContent = (enabled ? '已开启' : '已关闭') + ' · ' + entries.length + ' 条 · 代理：' + (proxy || '直连');
+                if (!entries.length) {
+                    list.innerHTML = '<div class="fieldDescription">' +
+                        (enabled ? '暂无记录' : '日志未开启（勾选“开启操作日志”后开始记录）') + '</div>';
+                    return;
+                }
+                var html = '';
+                entries.slice(0, 200).forEach(function (e) {
+                    var t = e.Time || e.time;
+                    var cat = e.Category || e.category;
+                    var msg = e.Message || e.message;
+                    var ok = e.Success !== undefined ? e.Success : e.success;
+                    var ms = e.ElapsedMs || e.elapsedMs || 0;
+                    html += '<div class="bangumi-log-row' + (ok === false ? ' err' : '') + '">' +
+                        '<span class="bangumi-log-time">' + escapeHtml(new Date(t).toLocaleTimeString()) + '</span>' +
+                        '<span class="bangumi-log-cat">' + escapeHtml(cat) + '</span>' +
+                        '<span class="bangumi-log-msg">' + escapeHtml(msg) + (ms ? ' <i>(' + ms + 'ms)</i>' : '') + '</span></div>';
+                });
+                list.innerHTML = html;
+            }, function () {
+                var statusEl = container.querySelector('#bangumi-log-status');
+                if (statusEl) statusEl.textContent = '读取日志失败';
+            });
+        }
+
+        function clearLogs() {
+            ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Logs/Clear'), dataType: 'json' })
+                .then(function () { loadLogs(); }, function () { loadLogs(); });
+        }
+
         function setUpdateStatus(text) {
             container.querySelector('#bangumi-update-status').textContent = text || '';
         }
@@ -291,10 +335,10 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
             if (!oauthStateLoaded) {
-                wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus()]));
+                wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus(), loadLogs()]));
             } else {
                 // 已经加载过授权信息就不再重复请求，避免每次进入页面时“账号授权”重新闪烁/拉头像。
-                Promise.all([loadConfiguration(), loadUpdateInfo(), loadArchiveStatus()]);
+                Promise.all([loadConfiguration(), loadUpdateInfo(), loadArchiveStatus(), loadLogs()]);
             }
         }
 
@@ -333,6 +377,17 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.querySelector('#bangumi-archive-cancel').addEventListener('click', function (e) {
             e.preventDefault();
             cancelArchive();
+        });
+        container.querySelector('#bangumi-log-refresh').addEventListener('click', function (e) {
+            e.preventDefault();
+            loadLogs();
+        });
+        container.querySelector('#bangumi-log-clear').addEventListener('click', function (e) {
+            e.preventDefault();
+            if (window.confirm('清空当前操作日志？')) clearLogs();
+        });
+        container.querySelector('#EnableActionLog').addEventListener('change', function () {
+            setTimeout(loadLogs, 800);
         });
 
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {
