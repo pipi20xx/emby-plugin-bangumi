@@ -37,7 +37,21 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         {
             var dataPath = applicationPaths?.DataPath;
             if (!string.IsNullOrEmpty(dataPath))
+            {
                 Archive = new ArchiveData(Path.Join(dataPath, "bangumi", "archive"));
+                // 旧存档的 version.json 可能没有条目统计，后台补一次（只读行数，不重新下载）。
+                _ = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Archive.RecountAsync();
+                    }
+                    catch
+                    {
+                        // 忽略
+                    }
+                });
+            }
         }
         catch
         {

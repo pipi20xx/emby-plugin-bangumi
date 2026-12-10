@@ -7,6 +7,9 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         var container = document.querySelector('#bangumiConfigurationPage:not(.hide)');
         var configuration = {};
         var oauthStateLoaded = false;
+        var archiveLastSize = 0;
+        var archiveLastTime = 0;
+        var archiveStartTime = 0;
 
         function windowMessageHandler(e) {
             if (e.data === 'BANGUMI-OAUTH-COMPLETE') {
@@ -111,15 +114,41 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Archive/Status')).then(function (res) {
                 var proxyEl = container.querySelector('#bangumi-archive-proxy');
                 if (proxyEl) proxyEl.textContent = (res && (res.Proxy || res.proxy)) || '未配置（直连）';
+                var cancelBtn = container.querySelector('#bangumi-archive-cancel');
                 var running = res && (res.Running === true || res.running === true);
+                if (cancelBtn) cancelBtn.style.display = running ? '' : 'none';
+
+                var size = (res && (res.Size || res.size)) || 0;
                 var progress = (res && (res.Progress || res.progress)) || 0;
+                var ver = res && (res.Version || res.version);
+
                 if (running) {
-                    setArchiveStatusText('正在更新离线库… ' + Math.round(progress) + '%');
+                    var now = Date.now();
+                    if (archiveStartTime === 0) archiveStartTime = now;
+                    var text = '正在更新离线库… ' + Math.round(progress) + '%';
+                    if (archiveLastTime > 0 && size > archiveLastSize) {
+                        var bps = (size - archiveLastSize) / ((now - archiveLastTime) / 1000);
+                        if (bps > 0) {
+                            text += ' · ' + (bps / 1048576).toFixed(2) + ' MB/s';
+                            if (progress > 0.5 && progress < 100) {
+                                var remainSec = Math.round((100 - progress) / progress * ((now - archiveStartTime) / 1000));
+                                if (isFinite(remainSec) && remainSec > 0) text += ' · 剩余约 ' + remainSec + ' 秒';
+                            }
+                        }
+                    }
+                    archiveLastSize = size;
+                    archiveLastTime = now;
+                    setArchiveStatusText(text);
                     setArchiveProgress(progress, true);
                     setTimeout(loadArchiveStatus, 3000);
                     return;
                 }
+
+                archiveLastSize = 0;
+                archiveLastTime = 0;
+                archiveStartTime = 0;
                 setArchiveProgress(0, false);
+
                 if (!res || !(res.Exists === true || res.exists === true)) {
                     var msg = res && (res.Message || res.message);
                     if (msg) {
@@ -129,12 +158,21 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                     }
                     return;
                 }
-                var size = res.Size || res.size || 0;
+
                 var mb = (size / 1048576).toFixed(1);
-                var ver = res.Version || res.version;
                 var verText = ver ? (ver.Id || ver.id || '-') : '-';
+                var counts = '';
+                if (ver) {
+                    var sc = ver.SubjectCount || ver.subjectCount || 0;
+                    var ec = ver.EpisodeCount || ver.episodeCount || 0;
+                    var pc = ver.PersonCount || ver.personCount || 0;
+                    var cc = ver.CharacterCount || ver.characterCount || 0;
+                    if (sc || ec || pc || cc) {
+                        counts = ' · 条目 ' + sc + ' · 剧集 ' + ec + ' · 人物 ' + pc + ' · 角色 ' + cc;
+                    }
+                }
                 var time = res.Time || res.time;
-                setArchiveStatusText('已就绪 · 版本 ' + verText + ' · ' + mb + ' MB' + (time ? ' · ' + new Date(time).toLocaleString() : ''));
+                setArchiveStatusText('已就绪 · 版本 ' + verText + ' · ' + mb + ' MB' + counts + (time ? ' · ' + new Date(time).toLocaleString() : ''));
             }, function () {
                 setArchiveProgress(0, false);
                 setArchiveStatusText('状态读取失败');
@@ -143,6 +181,9 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function updateArchive() {
             if (!window.confirm('将从 GitHub 下载 Bangumi 离线数据库（约数百 MB），期间请勿重复操作。确定继续？')) return;
+            archiveLastSize = 0;
+            archiveLastTime = 0;
+            archiveStartTime = Date.now();
             setArchiveStatusText('正在后台更新，请稍候…');
             setArchiveProgress(0, true);
             ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Update'), dataType: 'json' })
@@ -161,6 +202,16 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                     loadArchiveStatus();
                 }, function (err) {
                     setArchiveStatusText('删除失败：' + (err && err.message ? err.message : '未知错误'));
+                });
+        }
+
+        function cancelArchive() {
+            setArchiveStatusText('正在取消更新…');
+            ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Cancel'), dataType: 'json' })
+                .then(function () {
+                    setTimeout(loadArchiveStatus, 1500);
+                }, function (err) {
+                    setArchiveStatusText('取消失败：' + (err && err.message ? err.message : '未知错误'));
                 });
         }
 
@@ -278,6 +329,10 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.querySelector('#bangumi-archive-delete').addEventListener('click', function (e) {
             e.preventDefault();
             deleteArchive();
+        });
+        container.querySelector('#bangumi-archive-cancel').addEventListener('click', function (e) {
+            e.preventDefault();
+            cancelArchive();
         });
 
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {

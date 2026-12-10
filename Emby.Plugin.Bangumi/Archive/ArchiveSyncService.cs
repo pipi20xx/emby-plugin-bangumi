@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -12,7 +13,7 @@ namespace Emby.Plugin.Bangumi.Archive;
 public sealed record ArchiveUpdateResult(bool Updated, string Message, ArchiveVersion? Version);
 
 /// <summary>
-/// 离线库同步：从 bangumi/Archive 下载 dump → 解压 → 建索引 → 原子替换。
+/// 离线库同步：从 bangumi/Archive 下载 dump → 校验 → 解压 → 建索引 → 原子替换。
 /// 端点与定时任务共用，内部用信号量串行化，避免并发下载。
 /// </summary>
 public static class ArchiveSyncService
@@ -26,6 +27,7 @@ public static class ArchiveSyncService
     private static bool _running;
     private static string? _lastMessage;
     private static DateTime? _lastFinished;
+    private static CancellationTokenSource? _cts;
 
     public static bool IsRunning
     {
@@ -47,6 +49,19 @@ public static class ArchiveSyncService
         get { lock (StateLock) return _lastFinished; }
     }
 
+    /// <summary>请求取消正在进行的更新（下载/解压/建索引阶段）。</summary>
+    public static void Cancel()
+    {
+        try
+        {
+            _cts?.Cancel();
+        }
+        catch
+        {
+            // 忽略
+        }
+    }
+
     public static async Task<ArchiveUpdateResult> RunAsync(BangumiApi api, ArchiveData archive, ILogger log,
         IProgress<double>? progress, CancellationToken token)
     {
@@ -64,6 +79,11 @@ public static class ArchiveSyncService
         }
 
         await Gate.WaitAsync(token).ConfigureAwait(false);
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _cts = linked;
+        var ct = linked.Token;
+
         string? tempZip = null;
         try
         {
@@ -75,11 +95,11 @@ public static class ArchiveSyncService
             threads = Math.Max(1, Math.Min(threads, 16));
             log.Info($"离线库更新开始：代理={(string.IsNullOrWhiteSpace(proxy) ? "未配置（直连）" : proxy)}，下载线程={threads}");
 
-            var meta = await GetLatestArchiveMeta(api, token);
+            var meta = await GetLatestArchiveMeta(api, ct);
             var version = new ArchiveVersion(meta.Id, meta.UpdateTime, meta.Size);
-            if (await archive.IsCurrent(version, token))
+            if (await archive.IsCurrent(version, ct))
             {
-                await archive.CleanupObsoleteIndexes(version, token);
+                await archive.CleanupObsoleteIndexes(version, ct);
                 log.Info($"bangumi archive {version.Id} 已是最新");
                 Report(100);
                 var same = new ArchiveUpdateResult(false, $"离线库已是最新（{version.Id}）", version);
@@ -91,8 +111,24 @@ public static class ArchiveSyncService
             log.Info($"开始下载离线库：{meta.DownloadUrl}");
             tempZip = Path.Join(archive.TempPath, $"dump-{Path.GetRandomFileName()}.zip");
             var downloadProgress = new Progress<double>(value => Report(3D + 60D * value));
-            await api.FetchToFileParallel(meta.DownloadUrl, tempZip, threads, downloadProgress, token);
+            await api.FetchToFileParallel(meta.DownloadUrl, tempZip, threads, downloadProgress, ct);
             log.Info($"离线库下载完成：{tempZip}");
+
+            // 完整性校验：官方 latest.json 带 sha256 digest。
+            if (!string.IsNullOrWhiteSpace(meta.Digest))
+            {
+                var expected = meta.Digest!.Trim();
+                if (expected.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                    expected = expected[7..];
+                var actual = await ComputeSha256Async(tempZip, ct);
+                if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"离线库 SHA256 校验失败（期望 {expected}，实际 {actual}）");
+                log.Info("离线库 SHA256 校验通过");
+            }
+            else
+            {
+                log.Info("离线库清单未提供 SHA256，跳过完整性校验");
+            }
 
             using var zipStream = new ZipArchive(File.OpenRead(tempZip), ZipArchiveMode.Read);
             Report(65);
@@ -106,6 +142,7 @@ public static class ArchiveSyncService
             // 导入失败绝不能留下“成功版本”标记。
             archive.InvalidateVersion();
 
+            int characterCount = 0, subjectCount = 0, episodeCount = 0, personCount = 0;
             var completed = 0;
             foreach (var oldStore in archive.Stores)
             {
@@ -120,12 +157,20 @@ public static class ArchiveSyncService
                 await using (var writeStream = File.OpenWrite(newStore.FilePath))
                 {
                     using var readStream = entry.Open();
-                    await readStream.CopyToAsync(writeStream, token);
-                    await writeStream.FlushAsync(token);
+                    await readStream.CopyToAsync(writeStream, ct);
+                    await writeStream.FlushAsync(ct);
                 }
 
                 log.Info($"为 {fileName} 生成索引");
-                await newStore.GenerateIndex(token);
+                await newStore.GenerateIndex(ct);
+
+                switch (fileName)
+                {
+                    case "character.jsonlines": characterCount = newStore.Count; break;
+                    case "subject.jsonlines": subjectCount = newStore.Count; break;
+                    case "episode.jsonlines": episodeCount = newStore.Count; break;
+                    case "person.jsonlines": personCount = newStore.Count; break;
+                }
 
                 await oldStore.Move(archive.TempPath, Path.GetRandomFileName());
                 await newStore.Move(archive.BasePath, fileName);
@@ -134,10 +179,10 @@ public static class ArchiveSyncService
                 Report(65D + 30D * completed / archive.Stores.Count);
             }
 
-            await archive.SubjectCharacterRelation.GenerateIndex(zipStream, token);
-            await archive.SubjectRelations.GenerateIndex(zipStream, token);
-            await archive.SubjectEpisodeRelation.GenerateIndex(token);
-            await archive.SubjectPersonRelation.GenerateIndex(zipStream, token);
+            await archive.SubjectCharacterRelation.GenerateIndex(zipStream, ct);
+            await archive.SubjectRelations.GenerateIndex(zipStream, ct);
+            await archive.SubjectEpisodeRelation.GenerateIndex(ct);
+            await archive.SubjectPersonRelation.GenerateIndex(zipStream, ct);
 
             // 先关闭 zip（其底层 FileStream 持有 tempZip），否则 Windows 下无法删除临时目录。
             zipStream.Dispose();
@@ -146,12 +191,23 @@ public static class ArchiveSyncService
             if (Directory.Exists(archive.TempPath))
                 Directory.Delete(archive.TempPath, true);
 
-            await archive.SaveVersion(version, token);
-            await archive.CleanupObsoleteIndexes(version, token);
+            var finalVersion = new ArchiveVersion(meta.Id, meta.UpdateTime, meta.Size, 1,
+                subjectCount, episodeCount, personCount, characterCount);
+            await archive.SaveVersion(finalVersion, ct);
+            await archive.CleanupObsoleteIndexes(finalVersion, ct);
             Report(100);
-            var ok = new ArchiveUpdateResult(true, $"离线库已更新到 {version.Id}", version);
+            var ok = new ArchiveUpdateResult(true,
+                $"离线库已更新到 {finalVersion.Id}（条目 {subjectCount} / 剧集 {episodeCount} / 人物 {personCount} / 角色 {characterCount}）",
+                finalVersion);
             SetFinished(ok.Message);
             return ok;
+        }
+        catch (OperationCanceledException)
+        {
+            log.Info("离线库更新已取消");
+            var canceled = new ArchiveUpdateResult(false, "已取消", null);
+            SetFinished("已取消");
+            return canceled;
         }
         catch (Exception ex)
         {
@@ -174,6 +230,7 @@ public static class ArchiveSyncService
                 }
             }
 
+            _cts = null;
             lock (StateLock) _running = false;
             Gate.Release();
         }
@@ -186,6 +243,14 @@ public static class ArchiveSyncService
             _lastMessage = message;
             _lastFinished = DateTime.UtcNow;
         }
+    }
+
+    private static async Task<string> ComputeSha256Async(string path, CancellationToken token)
+    {
+        await using var stream = File.OpenRead(path);
+        using var sha = SHA256.Create();
+        var hash = await sha.ComputeHashAsync(stream, token);
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static async Task<ArchiveReleaseMeta> GetLatestArchiveMeta(BangumiApi api, CancellationToken token)
@@ -211,5 +276,8 @@ public static class ArchiveSyncService
 
         [JsonPropertyName("browser_download_url")]
         public string DownloadUrl { get; set; } = "";
+
+        [JsonPropertyName("digest")]
+        public string? Digest { get; set; }
     }
 }

@@ -34,7 +34,7 @@ public class UpdateApplyRequest : IReturnVoid
 /// 下载 DLL 也按 jsDelivr -> githack -> raw 顺序尝试，取第一个有效的 DLL。
 /// 结果手动写 JSON，避免空响应体。
 /// </summary>
-[Unauthenticated]
+[Authenticated]
 public class UpdateController(ILogger log) : IService, IRequiresRequest
 {
     private const string Repo = "pipi20xx/emby-plugin-bangumi";
@@ -120,20 +120,36 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
                         var dir = Path.GetDirectoryName(target)!;
                         var temp = Path.Combine(dir, DllName + ".new");
                         await File.WriteAllBytesAsync(temp, bytes);
-                        try
+                        if (!VerifyDllVersion(temp, latest))
                         {
-                            File.Copy(target, target + ".bak", true);
-                        }
-                        catch
-                        {
-                            // 备份失败不阻断
-                        }
+                            try
+                            {
+                                File.Delete(temp);
+                            }
+                            catch
+                            {
+                                // 忽略
+                            }
 
-                        File.Move(temp, target, true);
-                        log.Info($"Bangumi 插件已更新到 {latest}，等待重启 Emby 生效。");
-                        success = true;
-                        version = latest.ToString();
-                        message = "已下载并替换插件，请重启 Emby 生效";
+                            message = $"下载的 DLL 版本与目标 {latest} 不一致，已取消替换（可能下载到了错误文件）";
+                        }
+                        else
+                        {
+                            try
+                            {
+                                File.Copy(target, target + ".bak", true);
+                            }
+                            catch
+                            {
+                                // 备份失败不阻断
+                            }
+
+                            File.Move(temp, target, true);
+                            log.Info($"Bangumi 插件已更新到 {latest}，等待重启 Emby 生效。");
+                            success = true;
+                            version = latest.ToString();
+                            message = "已下载并替换插件，请重启 Emby 生效";
+                        }
                     }
                 }
             }
@@ -160,6 +176,28 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     private static Version GetCurrentVersion()
     {
         return Plugin.Instance?.Version ?? new Version(0, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// 校验下载到的 DLL 的 FileVersion 是否等于目标版本，避免下到半包/错版本把插件替换坏。
+    /// 无法读取版本信息时按通过处理（不阻断）。
+    /// </summary>
+    private static bool VerifyDllVersion(string path, Version? expected)
+    {
+        if (expected is null)
+            return true;
+        try
+        {
+            var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+            if (Version.TryParse(info.FileVersion, out var actual))
+                return actual == expected;
+        }
+        catch
+        {
+            // 忽略
+        }
+
+        return true;
     }
 
     /// <summary>

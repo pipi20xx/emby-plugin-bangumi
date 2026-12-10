@@ -24,6 +24,11 @@ public class ArchiveDeleteRequest : IReturnVoid
 {
 }
 
+[Route("/Bangumi/Archive/Cancel", "POST")]
+public class ArchiveCancelRequest : IReturnVoid
+{
+}
+
 /// <summary>
 /// 离线库管理端点（Emby IService 实现，替代上游 Jellyfin 的 ASP.NET MVC 控制器）。
 /// </summary>
@@ -64,7 +69,16 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
 
             var current = await archive.ReadVersion(CancellationToken.None);
             if (current != null)
-                version = new { current.Id, current.UpdateTime, current.Size };
+                version = new
+                {
+                    current.Id,
+                    current.UpdateTime,
+                    current.Size,
+                    current.SubjectCount,
+                    current.EpisodeCount,
+                    current.PersonCount,
+                    current.CharacterCount
+                };
         }
 
         await WriteJson(new
@@ -117,6 +131,12 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
         }
 
         await WriteJson(new { Success = true, Message = "离线数据已清除" });
+    }
+
+    public async Task Post(ArchiveCancelRequest request)
+    {
+        ArchiveSyncService.Cancel();
+        await WriteJson(new { Cancelled = true, Message = "已请求取消更新" });
     }
 
     private async Task WriteJson(object body)

@@ -16,6 +16,9 @@ public interface IArchiveStore
 
     public string FilePath { get; }
 
+    /// <summary>上次生成索引时统计到的记录条数。</summary>
+    public int Count { get; }
+
     public bool Exists();
 
     public Task GenerateIndex(CancellationToken token);
@@ -41,6 +44,8 @@ public class ArchiveStore<T>(string basePath, string fileName) : IArchiveStore
     public string FilePath => Path.Combine(BasePath, FileName);
 
     public string FileName { get; private set; } = fileName;
+
+    public int Count { get; private set; }
 
     public bool Exists()
     {
@@ -68,6 +73,7 @@ public class ArchiveStore<T>(string basePath, string fileName) : IArchiveStore
         await using var memoryStream = new MemoryStream(lastId * indexSize);
         memoryStream.WriteByte((byte)indexSize);
         var startPosition = 0L;
+        Count = 0;
         reader.DiscardBufferedData();
         reader.BaseStream.Seek(0, SeekOrigin.Begin);
         while (await reader.ReadLineAsync() is { } line)
@@ -76,6 +82,7 @@ public class ArchiveStore<T>(string basePath, string fileName) : IArchiveStore
             var match = LineIdRegex.Match(line);
             if (!match.Success)
                 continue;
+            Count++;
             var id = int.Parse(match.Groups[1].Value);
 
             memoryStream.Seek(id * (long)indexSize, SeekOrigin.Begin);

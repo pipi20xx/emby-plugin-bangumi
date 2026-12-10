@@ -44,7 +44,8 @@ public class ArchiveData
         {
             await using var stream = File.OpenRead(VersionPath);
             var current = await JsonSerializer.DeserializeAsync<ArchiveVersion>(stream, cancellationToken: token);
-            return current == version;
+            // 只按数据版本 Id 与索引版本判断，避免 UpdateTime/Size 变化导致每次都重新下载。
+            return current != null && current.Id == version.Id && current.IndexVersion == version.IndexVersion;
         }
         catch (IOException)
         {
@@ -64,6 +65,40 @@ public class ArchiveData
                SubjectRelations.Exists() &&
                SubjectEpisodeRelation.Exists() &&
                SubjectPersonRelation.Exists();
+    }
+
+    /// <summary>
+    /// 旧版本存档的 version.json 没有条目统计；升级后后台补一次计数（只读行数，不重新下载）。
+    /// </summary>
+    public async Task RecountAsync(CancellationToken token = default)
+    {
+        var version = await ReadVersion(token);
+        if (version == null) return;
+        if (version.SubjectCount > 0 || version.EpisodeCount > 0 || version.PersonCount > 0 || version.CharacterCount > 0)
+            return;
+
+        int CountFile(string name)
+        {
+            var path = Path.Join(BasePath, name);
+            if (!File.Exists(path)) return 0;
+            var count = 0;
+            using var reader = new StreamReader(path);
+            while (reader.ReadLine() != null)
+            {
+                token.ThrowIfCancellationRequested();
+                count++;
+            }
+            return count;
+        }
+
+        var updated = version with
+        {
+            SubjectCount = CountFile("subject.jsonlines"),
+            EpisodeCount = CountFile("episode.jsonlines"),
+            PersonCount = CountFile("person.jsonlines"),
+            CharacterCount = CountFile("character.jsonlines")
+        };
+        await SaveVersion(updated, token);
     }
 
     public async Task<ArchiveVersion?> ReadVersion(CancellationToken token = default)
