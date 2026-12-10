@@ -1,6 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
+using Emby.Plugin.Bangumi.Archive;
 using Emby.Plugin.Bangumi.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
@@ -16,6 +18,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>插件 DLL 所在目录（Emby 的 plugins 目录），供在线更新替换 DLL 用。</summary>
     internal static string? PluginsPath;
 
+    /// <summary>离线数据库实例（未初始化或路径不可用时为 null，此时自动回退在线）。</summary>
+    internal static ArchiveData? Archive;
+
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer) : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
@@ -26,6 +31,17 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         catch
         {
             // 忽略
+        }
+
+        try
+        {
+            var dataPath = applicationPaths?.DataPath;
+            if (!string.IsNullOrEmpty(dataPath))
+                Archive = new ArchiveData(Path.Join(dataPath, "bangumi", "archive"));
+        }
+        catch
+        {
+            // 忽略：离线库不可用时自动回退在线
         }
 
         ApplyDefaultProxy();

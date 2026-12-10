@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Emby.Plugin.Bangumi.Configuration;
 using Emby.Plugin.Bangumi.Utils;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -50,6 +51,22 @@ public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasO
 
         var subject = await api.GetSubject(id, cancellationToken);
         var imageUrl = ImageUrlRewriter.Rewrite(subject?.DefaultImage);
+        if (string.IsNullOrWhiteSpace(imageUrl) || ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
+        {
+            // 离线库不含图片；非“仅离线”模式下回退到在线图片重定向。
+            if (Plugin.Instance?.Configuration?.ArchiveUsageMode != ArchiveUsageMode.ArchiveOnly)
+            {
+                try
+                {
+                    imageUrl = ImageUrlRewriter.Rewrite(await api.GetSubjectImage(id, "large", cancellationToken));
+                }
+                catch
+                {
+                    imageUrl = null;
+                }
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(imageUrl) || ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
             return new DynamicImageResponse();
 

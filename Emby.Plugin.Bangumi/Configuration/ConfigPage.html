@@ -228,6 +228,51 @@
                 </div>
                 <div class="verticalSection verticalSection">
                     <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">离线数据库</h2>
+                    </div>
+                </div>
+                <div class="selectContainer">
+                    <select id="ArchiveUsageMode" is="emby-select" label="离线库使用模式">
+                        <option value="Off">关闭（仅在线）</option>
+                        <option value="PreferArchive">离线优先，在线兜底</option>
+                        <option value="ArchiveOnly">仅离线</option>
+                    </select>
+                    <div class="fieldDescription">
+                        「离线优先」先查本地离线库，缺失时回退在线 API；「仅离线」只查本地库、不请求在线接口（关键词搜索仍需联网）。
+                        离线库不含图片，封面/头像仍可能需要联网。
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="DaysBeforeUsingArchiveData">新番走在线天数（仅离线优先）</label>
+                    <input class="emby-input" id="DaysBeforeUsingArchiveData" type="number" min="0" />
+                    <div class="fieldDescription">最近 N 天更新的剧集仍走在线接口，避免新番数据滞后；0 表示不跳过。</div>
+                </div>
+                <div class="selectContainer">
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="RefreshRatingWhenArchiveUpdate" is="emby-checkbox" type="checkbox" />
+                            <span>离线库更新后刷新番剧评分</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <div class="fieldDescription">状态：<span id="bangumi-archive-status">-</span></div>
+                    <div style="margin-top: 8px">
+                        <button class="raised emby-button" id="bangumi-archive-update" is="emby-button" type="button">
+                            <span>立即更新离线库</span>
+                        </button>
+                        <button
+                            class="raised emby-button"
+                            id="bangumi-archive-delete"
+                            is="emby-button"
+                            type="button"
+                            style="margin-left: 8px">
+                            <span>清除离线数据</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="verticalSection verticalSection">
+                    <div class="sectionTitleContainer flex align-items-center">
                         <h2 class="sectionTitle">插件更新</h2>
                     </div>
                 </div>

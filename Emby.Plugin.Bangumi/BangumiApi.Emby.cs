@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Emby.Plugin.Bangumi.Archive;
 using Emby.Plugin.Bangumi.Configuration;
 using Emby.Plugin.Bangumi.OAuth;
 using MediaBrowser.Common.Net;
@@ -19,6 +20,12 @@ namespace Emby.Plugin.Bangumi;
 public partial class BangumiApi(OAuthStore store)
 {
     private static PluginConfiguration Configuration => Plugin.Instance!.Configuration;
+
+    // ---- 离线数据库使用模式 ----
+    private static ArchiveUsageMode ArchiveMode => Plugin.Instance?.Configuration?.ArchiveUsageMode ?? ArchiveUsageMode.Off;
+    private static bool UseArchive => ArchiveMode != ArchiveUsageMode.Off;
+    private static bool ArchiveOnly => ArchiveMode == ArchiveUsageMode.ArchiveOnly;
+    private static ArchiveData? ArchiveStore => Plugin.Archive;
 
     // Bangumi API 响应缓存：进程内、按 URL+token 存原始 JSON，减少同一轮刮削中的重复请求。
     private static readonly ConcurrentDictionary<string, CacheEntry> ResponseCache = new();
@@ -35,6 +42,34 @@ public partial class BangumiApi(OAuthStore store)
     public HttpClient GetHttpClient()
     {
         return CreateHttpClient();
+    }
+
+    /// <summary>
+    /// 下载大文件（如离线库 zip），带进度回调；超时时间放宽到 10 分钟，并复用插件代理配置。
+    /// </summary>
+    public async Task<MemoryStream> FetchStream(string url, IProgress<double>? progress, CancellationToken token)
+    {
+        using var client = CreateHttpClient();
+        client.Timeout = TimeSpan.FromMinutes(10);
+        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+
+        var total = response.Content.Headers.ContentLength ?? -1L;
+        var memory = new MemoryStream();
+        await using var stream = await response.Content.ReadAsStreamAsync(token);
+        var buffer = new byte[81920];
+        long read = 0;
+        int count;
+        while ((count = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+        {
+            await memory.WriteAsync(buffer.AsMemory(0, count), token);
+            read += count;
+            if (total > 0)
+                progress?.Report((double)read / total);
+        }
+
+        memory.Position = 0;
+        return memory;
     }
 
     /// <summary>

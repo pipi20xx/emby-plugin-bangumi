@@ -76,6 +76,49 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             }, function () { });
         }
 
+        function setArchiveStatusText(text) {
+            var el = container.querySelector('#bangumi-archive-status');
+            if (el) el.textContent = text || '';
+        }
+
+        function loadArchiveStatus() {
+            return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Archive/Status')).then(function (res) {
+                if (!res || !(res.Exists === true || res.exists === true)) {
+                    setArchiveStatusText('未下载（' + ((res && (res.Path || res.path)) || '-') + '）');
+                    return;
+                }
+                var size = res.Size || res.size || 0;
+                var mb = (size / 1048576).toFixed(1);
+                var ver = res.Version || res.version;
+                var verText = ver ? (ver.Id || ver.id || '-') : '-';
+                var time = res.Time || res.time;
+                setArchiveStatusText('已下载 · 版本 ' + verText + ' · ' + mb + ' MB' + (time ? ' · ' + new Date(time).toLocaleString() : ''));
+            }, function () {
+                setArchiveStatusText('状态读取失败');
+            });
+        }
+
+        function updateArchive() {
+            if (!window.confirm('将从 GitHub 下载 Bangumi 离线数据库（约数百 MB），期间请勿重复操作。确定继续？')) return;
+            setArchiveStatusText('正在后台更新，请稍后刷新状态…');
+            ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Update'), dataType: 'json' })
+                .then(function () {
+                    setTimeout(loadArchiveStatus, 5000);
+                }, function (err) {
+                    setArchiveStatusText('更新失败：' + (err && err.message ? err.message : '未知错误'));
+                });
+        }
+
+        function deleteArchive() {
+            if (!window.confirm('将删除本地离线数据库，确定继续？')) return;
+            ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Delete'), dataType: 'json' })
+                .then(function () {
+                    loadArchiveStatus();
+                }, function (err) {
+                    setArchiveStatusText('删除失败：' + (err && err.message ? err.message : '未知错误'));
+                });
+        }
+
         function setUpdateStatus(text) {
             container.querySelector('#bangumi-update-status').textContent = text || '';
         }
@@ -135,7 +178,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
-            wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo()]));
+            wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus()]));
         }
 
         function onUnload() {
@@ -159,6 +202,14 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.querySelector('#bangumi-apply-update').addEventListener('click', function (e) {
             e.preventDefault();
             applyUpdate();
+        });
+        container.querySelector('#bangumi-archive-update').addEventListener('click', function (e) {
+            e.preventDefault();
+            updateArchive();
+        });
+        container.querySelector('#bangumi-archive-delete').addEventListener('click', function (e) {
+            e.preventDefault();
+            deleteArchive();
         });
 
         container.querySelector('#bangumi-oauth-btn').addEventListener('click', function (e) {

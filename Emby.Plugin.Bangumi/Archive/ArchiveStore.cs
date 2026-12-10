@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Emby.Plugin.Bangumi.Archive;
+
+public interface IArchiveStore
+{
+    public string FileName { get; }
+
+    public string FilePath { get; }
+
+    public bool Exists();
+
+    public Task GenerateIndex(CancellationToken token);
+
+    public Task Move(string newBasePath, string newFileName);
+
+    public IArchiveStore Fork(string newBasePath, string newFileName);
+}
+
+/// <summary>
+/// jsonlines 数据文件 + 字节偏移索引，支持按 id 的 O(1) 定位。
+/// （移植自上游 Jellyfin 版，改为 .NET 6 兼容：不使用 GeneratedRegex / ReadExactlyAsync）
+/// </summary>
+public class ArchiveStore<T>(string basePath, string fileName) : IArchiveStore
+    where T : class
+{
+    private static readonly Regex LineIdRegex = new("\"id\":\\s*(\\d+)", RegexOptions.Compiled);
+
+    private string IndexFilePath => Path.ChangeExtension(FilePath, ".idx");
+
+    public string BasePath { get; private set; } = basePath;
+
+    public string FilePath => Path.Combine(BasePath, FileName);
+
+    public string FileName { get; private set; } = fileName;
+
+    public bool Exists()
+    {
+        return File.Exists(IndexFilePath) && File.Exists(FilePath);
+    }
+
+    public async Task GenerateIndex(CancellationToken token)
+    {
+        using var reader = new StreamReader(FilePath, Encoding.UTF8);
+
+        reader.BaseStream.Seek(Math.Max(0, reader.BaseStream.Length - 64 * 1024), SeekOrigin.Begin);
+        var data = await reader.ReadToEndAsync();
+        if (!LineIdRegex.IsMatch(data))
+            throw new FormatException("cannot locate id of last record");
+        var lastId = int.Parse(LineIdRegex.Matches(data).Last().Groups[1].Value);
+
+        // 索引值保存的是字节偏移，宽度取决于文件大小，而不是 id。
+        var indexSize = reader.BaseStream.Length switch
+        {
+            < byte.MaxValue => sizeof(byte),
+            < ushort.MaxValue => sizeof(ushort),
+            _ => sizeof(uint)
+        };
+
+        await using var memoryStream = new MemoryStream(lastId * indexSize);
+        memoryStream.WriteByte((byte)indexSize);
+        var startPosition = 0L;
+        reader.DiscardBufferedData();
+        reader.BaseStream.Seek(0, SeekOrigin.Begin);
+        while (await reader.ReadLineAsync() is { } line)
+        {
+            token.ThrowIfCancellationRequested();
+            var match = LineIdRegex.Match(line);
+            if (!match.Success)
+                continue;
+            var id = int.Parse(match.Groups[1].Value);
+
+            memoryStream.Seek(id * (long)indexSize, SeekOrigin.Begin);
+            var offsetData = indexSize switch
+            {
+                sizeof(byte) => new[] { (byte)startPosition },
+                sizeof(ushort) => BitConverter.GetBytes((ushort)startPosition),
+                sizeof(uint) => BitConverter.GetBytes((uint)startPosition),
+                _ => throw new FormatException("invalid index size")
+            };
+            await memoryStream.WriteAsync(offsetData.AsMemory(), token);
+            startPosition += Encoding.UTF8.GetByteCount(line + "\n");
+        }
+
+        await using var fileStream = File.Create(IndexFilePath);
+        fileStream.SetLength(memoryStream.Length);
+        memoryStream.WriteTo(fileStream);
+        await fileStream.FlushAsync(token);
+    }
+
+    public async Task Move(string newBasePath, string newFileName)
+    {
+        var store = (ArchiveStore<T>)Fork(newBasePath, newFileName);
+        await Task.Run(() =>
+        {
+            if (File.Exists(FilePath))
+                File.Move(FilePath, store.FilePath);
+            if (File.Exists(IndexFilePath))
+                File.Move(IndexFilePath, store.IndexFilePath);
+        });
+        BasePath = store.BasePath;
+        FileName = store.FileName;
+    }
+
+    public IArchiveStore Fork(string newBasePath, string newFileName)
+    {
+        return new ArchiveStore<T>(newBasePath, newFileName);
+    }
+
+    public IEnumerable<T> Enumerate()
+    {
+        if (!Exists())
+            yield break;
+
+        using var reader = new StreamReader(FilePath, Encoding.UTF8);
+        while (!reader.EndOfStream)
+        {
+            var line = reader.ReadLine();
+            if (line == null)
+                continue;
+            if (!LineIdRegex.IsMatch(line))
+                continue;
+            yield return JsonSerializer.Deserialize<T>(line, Constants.JsonSerializerOptions)!;
+        }
+    }
+
+    public async Task<T?> FindById(int id, CancellationToken token = default)
+    {
+        if (id <= 0 || !Exists())
+            return null;
+
+        var indexInfo = new FileInfo(IndexFilePath);
+        if (indexInfo.Length == 0)
+            return null;
+        await using var indexReader = File.OpenRead(IndexFilePath);
+        var indexSize = indexReader.ReadByte();
+        if (indexSize is not (sizeof(byte) or sizeof(ushort) or sizeof(uint)))
+            throw new FormatException("invalid index size");
+        if (indexInfo.Length < ((long)id + 1) * indexSize)
+            return null;
+
+        indexReader.Seek(id * (long)indexSize, SeekOrigin.Begin);
+        var buffer = new byte[indexSize];
+        var got = 0;
+        while (got < indexSize)
+        {
+            var read = await indexReader.ReadAsync(buffer.AsMemory(got, indexSize - got), token);
+            if (read == 0)
+                return null;
+            got += read;
+        }
+
+        var offset = indexSize switch
+        {
+            sizeof(byte) => buffer[0],
+            sizeof(ushort) => BitConverter.ToUInt16(buffer),
+            sizeof(uint) => BitConverter.ToUInt32(buffer),
+            _ => throw new FormatException("invalid index size")
+        };
+
+        var fileInfo = new FileInfo(FilePath);
+        if (fileInfo.Length == 0 || fileInfo.Length < offset)
+            return null;
+        using var textReader = new StreamReader(FilePath);
+        textReader.BaseStream.Seek(offset, SeekOrigin.Begin);
+        var line = await textReader.ReadLineAsync();
+        if (line == null) return null;
+        // 空槽位指向偏移 0，那里可能是另一条有效记录。
+        var match = LineIdRegex.Match(line);
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, out var recordId) || recordId != id)
+            return null;
+        return JsonSerializer.Deserialize<T>(line, Constants.JsonSerializerOptions);
+    }
+}

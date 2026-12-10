@@ -8,6 +8,18 @@ public enum TranslationPreferenceType
     Chinese
 }
 
+public enum ArchiveUsageMode
+{
+    /// <summary>仅在线（默认，等同未启用离线库）。</summary>
+    Off = 0,
+
+    /// <summary>离线优先、在线兜底。</summary>
+    PreferArchive = 1,
+
+    /// <summary>仅离线，不请求在线 API（缺失返回空）。</summary>
+    ArchiveOnly = 2
+}
+
 public class PluginConfiguration : BasePluginConfiguration
 {
     public TranslationPreferenceType TranslationPreference { get; set; } = TranslationPreferenceType.Chinese;
@@ -63,4 +75,19 @@ public class PluginConfiguration : BasePluginConfiguration
     /// 正常情况下更新优先读取仓库 version.json，不受限流，无需填写。
     /// </summary>
     public string? GithubToken { get; set; }
+
+    /// <summary>
+    /// 离线数据库使用模式：Off（仅在线）/ PreferArchive（离线优先、在线兜底）/ ArchiveOnly（仅离线）。
+    /// </summary>
+    public ArchiveUsageMode ArchiveUsageMode { get; set; } = ArchiveUsageMode.Off;
+
+    /// <summary>
+    /// 仅 PreferArchive 生效：最近 N 天的剧集仍走在线，避免新番数据滞后。小于等于 0 表示不按新鲜度跳过。
+    /// </summary>
+    public int DaysBeforeUsingArchiveData { get; set; } = 14;
+
+    /// <summary>
+    /// 离线库更新后是否提示刷新评分（复用现有“更新番剧评分”任务）。
+    /// </summary>
+    public bool RefreshRatingWhenArchiveUpdate { get; set; } = false;
 }

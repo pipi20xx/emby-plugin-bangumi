@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Emby.Plugin.Bangumi.Configuration;
 using Emby.Plugin.Bangumi.Model;
 using Emby.Plugin.Bangumi.Utils;
 using MediaBrowser.Controller.Entities;
@@ -81,6 +82,12 @@ public partial class BangumiApi
     public async Task<Subject?> GetSubject(int id, CancellationToken token)
     {
         if (id <= 0) return null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archived = await archiveData.Subject.FindById(id, token);
+            if (archived != null) return archived.ToSubject();
+            if (ArchiveOnly) return null;
+        }
         return await Get<Subject>($"{BaseUrl}/v0/subjects/{id}", token);
     }
 
@@ -99,6 +106,16 @@ public partial class BangumiApi
     public async Task<IEnumerable<Episode>?> GetSubjectEpisodeList(int id, EpisodeType? type, double episodeNumber, CancellationToken token)
     {
         if (id <= 0) return null;
+
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archivedEpisodes = (await archiveData.SubjectEpisodeRelation.GetEpisodes(id, token))
+                .Where(x => type == null || x.Type == type)
+                .Select(x => x.ToEpisode())
+                .ToList();
+            if (archivedEpisodes.Count > 0) return archivedEpisodes;
+            if (ArchiveOnly) return [];
+        }
 
         var result = await GetSubjectEpisodeListWithOffset(id, type, 0, token);
         if (result == null)
@@ -218,6 +235,12 @@ public partial class BangumiApi
     public async Task<IEnumerable<RelatedSubject>?> GetRelatedSubjects(int id, CancellationToken token)
     {
         if (id <= 0) return null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archived = await archiveData.SubjectRelations.Get(id, token);
+            if (archived.Any()) return archived;
+            if (ArchiveOnly) return [];
+        }
         return await Get<IEnumerable<RelatedSubject>>($"{BaseUrl}/v0/subjects/{id}/subjects", token);
     }
 
@@ -431,6 +454,11 @@ public partial class BangumiApi
         if (id <= 0) return [];
 
         IEnumerable<RelatedCharacter>? characters = null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            characters = await archiveData.SubjectCharacterRelation.Get(id, token);
+            if (characters == null && ArchiveOnly) return [];
+        }
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
         return characters?
@@ -448,6 +476,12 @@ public partial class BangumiApi
     public async Task<IEnumerable<RelatedPerson>?> GetSubjectPersons(int id, CancellationToken token)
     {
         if (id <= 0) return null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archived = await archiveData.SubjectPersonRelation.Get(id, token);
+            if (archived.Any()) return archived;
+            if (ArchiveOnly) return [];
+        }
         return await Get<IEnumerable<RelatedPerson>>($"{BaseUrl}/v0/subjects/{id}/persons", token);
     }
 
@@ -470,12 +504,31 @@ public partial class BangumiApi
     public async Task<Episode?> GetEpisode(int id, CancellationToken token)
     {
         if (id <= 0) return null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archived = await archiveData.Episode.FindById(id, token);
+            if (archived != null)
+            {
+                var days = Plugin.Instance?.Configuration?.DaysBeforeUsingArchiveData ?? 14;
+                var recent = ArchiveMode == ArchiveUsageMode.PreferArchive && days > 0
+                    && DateTime.TryParse(archived.AirDate, out var airDate)
+                    && airDate >= DateTime.Now.AddDays(-days);
+                if (!recent) return archived.ToEpisode();
+            }
+            if (ArchiveOnly) return null;
+        }
         return await Get<Episode>($"{BaseUrl}/v0/episodes/{id}", token);
     }
 
     public async Task<PersonDetail?> GetPerson(int id, CancellationToken token)
     {
         if (id <= 0) return null;
+        if (UseArchive && ArchiveStore is { } archiveData)
+        {
+            var archived = await archiveData.Person.FindById(id, token);
+            if (archived != null) return archived.ToPersonDetail();
+            if (ArchiveOnly) return null;
+        }
         return await Get<PersonDetail>($"{BaseUrl}/v0/persons/{id}", token);
     }
 
