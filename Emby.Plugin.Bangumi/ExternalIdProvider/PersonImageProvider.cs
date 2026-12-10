@@ -54,6 +54,14 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
         if (string.IsNullOrWhiteSpace(imageUrl))
             return new DynamicImageResponse();
 
+        if (ImageCache.TryGet(imageUrl!, out var cachedBytes, out var cachedMime))
+        {
+            if (PluginLog.Enabled) PluginLog.Write("图片", $"人物头像（缓存命中）{imageUrl}");
+            var cachedResponse = new DynamicImageResponse { Stream = new MemoryStream(cachedBytes) };
+            cachedResponse.SetFormatFromMimeType(cachedMime);
+            return cachedResponse;
+        }
+
         try
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -62,12 +70,12 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
             if (!response.IsSuccessStatusCode)
                 return new DynamicImageResponse();
 
-            var stream = new MemoryStream();
-            await response.Content.CopyToAsync(stream, cancellationToken);
-            stream.Position = 0;
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            var mime = ImageMimeHelper.Resolve(response.Content.Headers.ContentType?.MediaType, imageUrl);
+            ImageCache.Set(imageUrl!, bytes, mime);
 
-            var result = new DynamicImageResponse { Stream = stream };
-            result.SetFormatFromMimeType(ImageMimeHelper.Resolve(response.Content.Headers.ContentType?.MediaType, imageUrl));
+            var result = new DynamicImageResponse { Stream = new MemoryStream(bytes) };
+            result.SetFormatFromMimeType(mime);
             PluginLog.Write("图片", $"人物头像 {imageUrl}（{PluginLog.ProxyText()}）", true, sw.ElapsedMilliseconds);
             return result;
         }

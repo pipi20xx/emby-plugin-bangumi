@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -21,6 +22,9 @@ public partial class BangumiApi
 {
     private const int PageSize = 50;
     private const int Offset = 20;
+
+    // 条目图片重定向地址短时缓存，避免同一次刷新里多次请求 /v0/subjects/{id}/image。
+    private static readonly ConcurrentDictionary<string, (string Url, DateTime ExpiresAt)> SubjectImageUrlCache = new();
 
     internal static string BaseWebsiteUrl => NormalizeBaseUrl(
         Plugin.Instance?.Configuration?.BaseWebsiteUrl,
@@ -107,9 +111,16 @@ public partial class BangumiApi
 
     public async Task<string?> GetSubjectImage(int id, string type, CancellationToken token)
     {
+        var cacheKey = $"{id}:{type}";
+        if (SubjectImageUrlCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > DateTime.UtcNow)
+            return cached.Url;
+
         var imageUrl = ImageUrlNormalizer.Normalize(
             await FollowRedirection($"{BaseUrl}/v0/subjects/{id}/image?type={type}", token));
-        return ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl) ? null : imageUrl;
+        imageUrl = ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl) ? null : imageUrl;
+        if (!string.IsNullOrEmpty(imageUrl))
+            SubjectImageUrlCache[cacheKey] = (imageUrl!, DateTime.UtcNow.AddMinutes(10));
+        return imageUrl;
     }
 
     public async Task<IEnumerable<Episode>?> GetSubjectEpisodeList(int id, EpisodeType? type, double episodeNumber, CancellationToken token)
@@ -515,7 +526,15 @@ public partial class BangumiApi
 
     private static PersonInfo NormalizePersonImage(PersonInfo info)
     {
-        info.ImageUrl = ImageUrlNormalizer.Normalize(info.ImageUrl);
+        if (Plugin.Instance?.Configuration?.PersonImageDownloadByPlugin == true)
+        {
+            // 不把图片 URL 交给 Emby 核心，改由插件的 PersonImageProvider 下载（实验）。
+            info.ImageUrl = null;
+        }
+        else
+        {
+            info.ImageUrl = ImageUrlNormalizer.Normalize(info.ImageUrl);
+        }
         return info;
     }
 

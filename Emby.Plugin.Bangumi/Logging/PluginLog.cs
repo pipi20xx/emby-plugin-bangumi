@@ -16,6 +16,8 @@ public static class PluginLog
     private const int MaxEntries = 1000;
     private static readonly object Sync = new();
     private static readonly LinkedList<PluginLogEntry> Entries = new();
+    private static string _lastKey = "";
+    private static DateTime _lastAt = DateTime.MinValue;
 
     public static bool Enabled => Plugin.Instance?.Configuration?.EnableActionLog ?? false;
 
@@ -24,8 +26,15 @@ public static class PluginLog
         if (!Enabled) return;
         if (message.Length > 500) message = message[..500];
         var entry = new PluginLogEntry(DateTime.Now, category, message, success, elapsedMs);
+        var dedupeKey = category + "|" + message;
         lock (Sync)
         {
+            // 2 秒内完全相同的记录只保留一条，避免同一次刷新把同一操作刷屏。
+            if (dedupeKey == _lastKey && (DateTime.Now - _lastAt).TotalSeconds < 2)
+                return;
+            _lastKey = dedupeKey;
+            _lastAt = DateTime.Now;
+
             Entries.AddLast(entry);
             while (Entries.Count > MaxEntries)
                 Entries.RemoveFirst();
