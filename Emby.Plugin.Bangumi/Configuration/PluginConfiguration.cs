@@ -95,4 +95,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// 是否每 14 天自动更新离线数据库。默认关闭；开启后由「离线数据库更新」定时任务执行。
     /// </summary>
     public bool AutoUpdateArchive { get; set; } = false;
+
+    /// <summary>
+    /// 离线库下载线程数（分段多线程）。1 表示单线程；默认 4，建议 2-8。
+    /// </summary>
+    public int ArchiveDownloadThreads { get; set; } = 4;
 }

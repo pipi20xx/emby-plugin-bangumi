@@ -141,6 +141,10 @@
                 background: #52b54b;
                 transition: width 0.3s ease;
             }
+
+            .bangumi-field-desc {
+                margin-top: 4px;
+            }
         </style>
 
         <div class="bangumi-tabbar" role="tablist">
@@ -158,6 +162,10 @@
                     <div class="sectionTitleContainer flex align-items-center">
                         <h2 class="sectionTitle">账号授权</h2>
                     </div>
+                </div>
+                <div class="fieldDescription bangumi-field-desc" style="margin-bottom: 16px">
+                    绑定 Bangumi 账号后，插件才能把观看进度、评分等同步到 bgm.tv。推荐使用「授权登录」（OAuth，可自动续期）；
+                    若 OAuth 页面打不开，可用「手动填入 Access Token」兜底（不会自动续期）。
                 </div>
                 <div id="bangumi-oauth-container">
                     <div class="bangumi-user-info">
@@ -194,11 +202,12 @@
                             placeholder="粘贴从 next.bgm.tv 生成的 Access Token"
                             data-config-ignore />
                         <div class="fieldDescription">
-                            仅在自动授权无法使用时使用：在
+                            仅在自动授权不可用时使用。打开
                             <a href="https://next.bgm.tv/demo/access-token/create" target="_blank">
                                 Access Token 生成页面
                             </a>
-                            创建并复制 Token，粘贴到上方后点击「应用 Token」。此方式无法自动续期，建议选择较长有效期。
+                            创建并复制 Token，粘贴到上方后点「应用 Token」。
+                            注意：该方式无法自动续期，Token 过期后需重新生成并再次填入，建议选择较长有效期。
                         </div>
                         <button
                             class="raised emby-button"
@@ -230,6 +239,7 @@
                             <input id="ReportPlaybackStatusToBangumi" is="emby-checkbox" type="checkbox" />
                             <span>同步播放进度到 Bangumi</span>
                         </label>
+                        <div class="fieldDescription">播放或看完一集时，自动把该集标记为「看过」并上报到 Bangumi（需要该条目已绑定 Bangumi ID）。</div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -238,6 +248,7 @@
                             <input id="ReportManualStatusChangeToBangumi" is="emby-checkbox" type="checkbox" />
                             <span>同步手动更新后的播放状态到 Bangumi</span>
                         </label>
+                        <div class="fieldDescription">你在 Emby 里手动把某集标记为已看/未看时，也同步到 Bangumi（默认关闭，避免误操作影响 Bangumi 收藏）。</div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -246,6 +257,7 @@
                             <input id="SkipNSFWPlaybackReport" is="emby-checkbox" type="checkbox" />
                             <span>忽略被标记为 NSFW 的内容</span>
                         </label>
+                        <div class="fieldDescription">被 Emby 判定为 NSFW 的条目，不自动上报播放状态，避免在 Bangumi 留下记录。</div>
                     </div>
                 </div>
             </div>
@@ -261,42 +273,48 @@
                     <label class="inputLabel inputLabelUnfocused" for="ProxyServerUrl">HTTP 代理服务器地址</label>
                     <input class="emby-input" id="ProxyServerUrl" type="url" placeholder="http://127.0.0.1:7890" />
                     <div class="fieldDescription">
-                        留空 = 不启用内置代理（也不使用系统代理或环境变量）。填写并保存后，插件自身发出的请求都会走该代理：
-                        元数据搜索/获取、OAuth 授权、令牌刷新、<strong>封面图片下载</strong>（图片由插件自己下载），以及
+                        留空 = 插件直连，<strong>不使用系统代理或环境变量</strong>。填写后，插件自身发出的请求都会走该代理，包括：
+                        元数据搜索/获取、OAuth 授权、令牌刷新、<strong>封面图片下载</strong>，以及
                         <strong>离线数据库更新（读取版本清单 + 下载数据库压缩包）</strong>。
-                        示例：http://127.0.0.1:7890
+                        未写协议时自动按 <code>http://</code> 处理。<br />
+                        示例：<code>http://127.0.0.1:7890</code>。
+                        <strong>若 Emby 跑在 Docker 里，127.0.0.1 指容器自身，请改成宿主机 IP（如 http://192.168.50.12:7890）；</strong>
+                        并填代理的 HTTP 端口（Clash 一般为 7890），不要填 SOCKS 端口。
                     </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="ImageProxyUrl">图片反代地址</label>
                     <input class="emby-input" id="ImageProxyUrl" type="url" placeholder="https://img.example.com" />
                     <div class="fieldDescription">
-                        可选。用于把封面图片域名 <code>lain.bgm.tv</code> 替换成一个能访问 Bangumi 图片的反向代理地址。
-                        当不用 HTTP 代理、或代理访问不到图片时使用；保持 <code>/pic/...</code> 路径可反代即可（支持带前缀路径与端口）。
-                        留空则使用原始图片地址。已存库的旧封面地址会在 Emby 启动时自动迁移到此地址，也可手动「替换所有图片」。
-                        示例：https://img.example.com
+                        可选。把封面图片域名 <code>lain.bgm.tv</code> 替换成一个能访问 Bangumi 图片的反向代理地址
+                        （保持 <code>/pic/...</code> 路径可反代即可，支持带前缀路径和端口）。适合「有图片反代、但不想让 Emby 全局走代理」的场景。
+                        留空则使用原始图片地址。已存库的旧封面地址会在 Emby 启动时自动迁移，也可手动「替换所有图片」。
+                        示例：<code>https://img.example.com</code>
                     </div>
                 </div>
                 <div class="inputContainer">
                     <div class="fieldDescription">
                         <strong>图片下载说明：</strong><br />
-                        · 封面图片由插件自己下载（不再走 Emby 核心的下载通道），因此会使用上面的「HTTP 代理」；若填写了「图片反代地址」，则改为从反代地址下载。<br />
+                        · 封面由插件自己下载（不走 Emby 核心的下载通道），因此会使用上面的「HTTP 代理」；若填了「图片反代地址」，则改为从反代地址下载。<br />
                         · 新添加或重新抓取的条目自动生效；<strong>已有封面的旧条目需执行一次「刷新元数据 → 替换所有图片」</strong>才会切换。<br />
                         · 图片提供器已改为动态下载，Emby 的「识别 → 远程图片」列表不再显示 Bangumi 图片（不影响自动刮削的封面，搜索结果缩略图仍会显示）。<br />
-                        · 演员/人物图片：Emby 是由核心按人物图片 URL 下载的。插件会在启动时把进程默认代理设为上面的「HTTP 代理」（仅对 bgm.tv/*.bgm.tv 生效），因此演员图也会走该代理；若代理仍访问不到图片，再配置上面的「图片反代地址」。已有演员图会在 Emby 启动时自动迁移，或重新刷新剧集元数据后生效。
+                        · 演员/人物图片：Emby 由核心按人物图片 URL 下载。插件启动时会把进程默认代理设为上面的「HTTP 代理」（仅对 bgm.tv/*.bgm.tv 生效），
+                        因此演员图也会走该代理；若仍访问不到，再配置「图片反代地址」。已有演员图会在启动时自动迁移，或重新刷新剧集元数据后生效。
                     </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="BaseServerUrl">Bangumi API 地址</label>
                     <input class="emby-input" id="BaseServerUrl" type="url" />
-                    <div class="fieldDescription">官方 API 部署在海外，请确保 Emby 上能够稳定访问或配置反代站点（请求会走上面的 HTTP 代理，如有配置）。</div>
+                    <div class="fieldDescription">
+                        默认 <code>https://api.bgm.tv</code>。官方 API 在海外，若访问不稳定可填写兼容 Bangumi 接口的反代地址。
+                        该请求会使用上面的「HTTP 代理」（如有配置）。
+                    </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="BaseWebsiteUrl">Bangumi 官网地址</label>
                     <input class="emby-input" id="BaseWebsiteUrl" type="url" />
                     <div class="fieldDescription">
-                        用于 OAuth 授权、令牌刷新和外部链接。若 bgm.tv 访问不稳定，可填写兼容 Bangumi
-                        官网路径的反代站点。
+                        默认 <code>https://bgm.tv</code>。用于 OAuth 授权、令牌刷新和外部链接。若 bgm.tv 访问不稳定，可填写兼容官网路径的反代站点。
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -306,6 +324,7 @@
                         <option value="30000">30 秒</option>
                         <option value="60000">1 分钟</option>
                     </select>
+                    <div class="fieldDescription">单次接口请求的超时（默认 5 秒）。网络较慢或走代理时可调大；离线库下载与升级检查使用单独的长超时，不受此项影响。</div>
                 </div>
             </div>
 
@@ -321,6 +340,7 @@
                         <option value="Original">优先使用日文</option>
                         <option value="Chinese">优先使用中文翻译</option>
                     </select>
+                    <div class="fieldDescription">剧集/条目标题优先使用哪种语言。中文优先时，没有中文名会回退日文原名。</div>
                 </div>
                 <div class="selectContainer">
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -328,6 +348,7 @@
                             <input id="UseBangumiSeasonTitle" is="emby-checkbox" type="checkbox" />
                             <span>使用 Bangumi 词条作为季名称</span>
                         </label>
+                        <div class="fieldDescription">开启后，Emby 的「季」名称使用 Bangumi 对应词条名；关闭则由 Emby 自行生成（如「第 1 季」）。</div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -336,6 +357,10 @@
                             <input id="TrustExistedBangumiId" is="emby-checkbox" type="checkbox" />
                             <span>始终根据配置的 Bangumi ID 获取元数据</span>
                         </label>
+                        <div class="fieldDescription">
+                            开启后，若条目已关联 Bangumi ID（或 bangumi.ini 配置了 ID），直接按该 ID 取元数据，不再按文件名/集号重新匹配。
+                            适合已经手动确认过条目的情况；一般保持关闭。
+                        </div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -344,6 +369,7 @@
                             <input id="UseTestingSearchApi" is="emby-checkbox" type="checkbox" />
                             <span>使用测试版 Bangumi 搜索接口</span>
                         </label>
+                        <div class="fieldDescription">改用 Bangumi 的新版搜索接口（v0/search），搜索效果可能更好，但属测试特性，结果可能有波动。</div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -352,9 +378,7 @@
                             <input id="PreferAnimeSearch" is="emby-checkbox" type="checkbox" />
                             <span>优先搜索动漫</span>
                         </label>
-                        <div class="fieldDescription">
-                            启用后，搜索电影和剧集元数据时只返回动漫类型的条目；关闭后不限制条目类型，可用于匹配真人秀或电视剧。
-                        </div>
+                        <div class="fieldDescription">开启后，搜索电影和剧集元数据时只返回动漫类型条目；关闭则不限制类型，可用于匹配真人剧、综艺等。</div>
                     </div>
                 </div>
             </div>
@@ -366,6 +390,10 @@
                         <h2 class="sectionTitle">离线数据库</h2>
                     </div>
                 </div>
+                <div class="fieldDescription bangumi-field-desc" style="margin-bottom: 16px">
+                    离线库是 Bangumi 官方每日全量数据（条目/剧集/人物/角色/关系），下载后大部分元数据可本地秒查，减少在线请求、抗限流。
+                    它<strong>只加速「已绑定 Bangumi ID」的条目</strong>，关键词搜索仍需联网；<strong>离线库不含图片</strong>，封面/头像仍需在线补。
+                </div>
                 <div class="selectContainer">
                     <select id="ArchiveUsageMode" is="emby-select" label="离线库使用模式">
                         <option value="Off">关闭（仅在线）</option>
@@ -373,14 +401,15 @@
                         <option value="ArchiveOnly">仅离线</option>
                     </select>
                     <div class="fieldDescription">
-                        「离线优先」先查本地离线库，缺失时回退在线 API；「仅离线」只查本地库、不请求在线接口（关键词搜索仍需联网）。
-                        离线库不含图片，封面/头像仍可能需要联网。
+                        <strong>关闭</strong>：完全走在线 API（等同未启用离线库）。<br />
+                        <strong>离线优先</strong>：先查本地离线库，查不到或关系不全再回退在线 API（推荐）。<br />
+                        <strong>仅离线</strong>：只查本地库，缺失返回空、不发在线读请求；适合断网/API 不可用时的应急。
                     </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="DaysBeforeUsingArchiveData">新番走在线天数（仅离线优先）</label>
                     <input class="emby-input" id="DaysBeforeUsingArchiveData" type="number" min="0" />
-                    <div class="fieldDescription">最近 N 天更新的剧集仍走在线接口，避免新番数据滞后；0 表示不跳过。</div>
+                    <div class="fieldDescription">最近 N 天内更新的剧集仍走在线接口，避免新番数据滞后；填 0 表示不按新鲜度跳过。</div>
                 </div>
                 <div class="selectContainer">
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -388,6 +417,7 @@
                             <input id="RefreshRatingWhenArchiveUpdate" is="emby-checkbox" type="checkbox" />
                             <span>离线库更新后刷新番剧评分</span>
                         </label>
+                        <div class="fieldDescription">开启后，离线库更新完成会提示你运行「更新番剧评分」任务，把评分刷新为最新。</div>
                     </div>
                 </div>
                 <div class="selectContainer">
@@ -397,6 +427,14 @@
                             <span>自动更新离线库（每 14 天）</span>
                         </label>
                         <div class="fieldDescription">开启后由「离线数据库更新」定时任务每 14 天自动检查并下载；关闭则只能手动点「立即更新离线库」。</div>
+                    </div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="ArchiveDownloadThreads">下载线程数</label>
+                    <input class="emby-input" id="ArchiveDownloadThreads" type="number" min="1" max="16" />
+                    <div class="fieldDescription">
+                        多线程分段下载离线库（1 = 单线程）。默认 4；网络好可调高（建议 ≤8），代理/线路差时调低。
+                        仅当服务器支持分段（Range）且文件较大时生效，否则自动回退单线程，不会失败。
                     </div>
                 </div>
                 <div class="inputContainer">
@@ -417,6 +455,9 @@
                             style="margin-left: 8px">
                             <span>清除离线数据</span>
                         </button>
+                    </div>
+                    <div class="fieldDescription" style="margin-top: 6px">
+                        「立即更新」会下载官方 dump（约 450MB，走上面配置的代理），完成后自动建索引；「清除」只删本地离线数据，不影响在线使用。
                     </div>
                 </div>
             </div>
@@ -446,12 +487,16 @@
                         </button>
                     </div>
                     <div class="fieldDescription" id="bangumi-update-status" style="margin-top: 8px"></div>
+                    <div class="fieldDescription" style="margin-top: 6px">
+                        「检测更新」以 GitHub API 为准（实时、不走 CDN 缓存）；「立即更新」会下载新 DLL 覆盖插件文件，<strong>重启 Emby 后生效</strong>。
+                    </div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="GithubToken">GitHub Token（可选）</label>
                     <input class="emby-input" id="GithubToken" type="password" placeholder="ghp_xxx" />
                     <div class="fieldDescription">
-                        可选，用于「检测更新」调用 GitHub API 时提高速率限额（未认证 60 次/小时）。一般无需填写。
+                        可选，仅用于「检测更新」调用 GitHub API 时提高速率限额（未认证 60 次/小时）。一般无需填写；
+                        若频繁提示限流（403），再填一个只读 token 即可。
                     </div>
                 </div>
             </div>

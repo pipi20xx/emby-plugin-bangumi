@@ -71,7 +71,9 @@ public static class ArchiveSyncService
             Directory.CreateDirectory(archive.TempPath);
 
             var proxy = Plugin.Instance?.Configuration?.ProxyServerUrl;
-            log.Info($"离线库更新开始：代理={(string.IsNullOrWhiteSpace(proxy) ? "未配置（直连）" : proxy)}");
+            var threads = Plugin.Instance?.Configuration?.ArchiveDownloadThreads ?? 4;
+            threads = Math.Max(1, Math.Min(threads, 16));
+            log.Info($"离线库更新开始：代理={(string.IsNullOrWhiteSpace(proxy) ? "未配置（直连）" : proxy)}，下载线程={threads}");
 
             var meta = await GetLatestArchiveMeta(api, token);
             var version = new ArchiveVersion(meta.Id, meta.UpdateTime, meta.Size);
@@ -89,7 +91,7 @@ public static class ArchiveSyncService
             log.Info($"开始下载离线库：{meta.DownloadUrl}");
             tempZip = Path.Join(archive.TempPath, $"dump-{Path.GetRandomFileName()}.zip");
             var downloadProgress = new Progress<double>(value => Report(3D + 60D * value));
-            await api.FetchToFile(meta.DownloadUrl, tempZip, downloadProgress, token);
+            await api.FetchToFileParallel(meta.DownloadUrl, tempZip, threads, downloadProgress, token);
             log.Info($"离线库下载完成：{tempZip}");
 
             using var zipStream = new ZipArchive(File.OpenRead(tempZip), ZipArchiveMode.Read);

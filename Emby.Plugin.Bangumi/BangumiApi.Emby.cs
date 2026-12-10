@@ -100,6 +100,125 @@ public partial class BangumiApi(OAuthStore store)
     }
 
     /// <summary>
+    /// 多线程分段下载大文件（离线库 dump）。服务器支持 Range 且文件较大时按 threads 并发分段下载，
+    /// 再合并为完整文件；不支持分段 / 文件较小时自动回退单线程。所有请求都走插件代理。
+    /// </summary>
+    public async Task FetchToFileParallel(string url, string filePath, int threads, IProgress<double>? progress, CancellationToken token)
+    {
+        threads = Math.Max(1, Math.Min(threads, 16));
+        if (threads <= 1)
+        {
+            await FetchToFile(url, filePath, progress, token);
+            return;
+        }
+
+        long total;
+        bool supportsRange;
+        using (var probeClient = CreateHttpClient())
+        {
+            probeClient.Timeout = TimeSpan.FromSeconds(60);
+            using var probeRequest = new HttpRequestMessage(HttpMethod.Get, url);
+            probeRequest.Headers.Range = new RangeHeaderValue(0, 0);
+            using var probeResponse = await probeClient.SendAsync(probeRequest, HttpCompletionOption.ResponseHeadersRead, token);
+            var contentRange = probeResponse.Content.Headers.ContentRange;
+            supportsRange = contentRange?.Length is long;
+            total = contentRange?.Length ?? probeResponse.Content.Headers.ContentLength ?? -1L;
+        }
+
+        // 太小或服务器不支持分段，直接单线程，避免无意义的并发开销。
+        const long minParallelSize = 8L * 1024 * 1024;
+        if (!supportsRange || total <= 0 || total < minParallelSize)
+        {
+            await FetchToFile(url, filePath, progress, token);
+            return;
+        }
+
+        var chunk = (total + threads - 1) / threads;
+        var parts = new List<(long Start, long End, string Path)>();
+        for (var i = 0; i < threads; i++)
+        {
+            var start = i * chunk;
+            if (start >= total)
+                break;
+            var end = Math.Min(total - 1, start + chunk - 1);
+            parts.Add((start, end, filePath + ".part" + i));
+        }
+
+        long downloaded = 0;
+        var add = new Action<long>(count =>
+        {
+            var value = Interlocked.Add(ref downloaded, count);
+            if (total > 0)
+                progress?.Report((double)value / total);
+        });
+
+        var tempFiles = new List<string>();
+        try
+        {
+            using var client = CreateHttpClient(maxConnectionsPerServer: threads);
+            client.Timeout = TimeSpan.FromMinutes(30);
+
+            var tasks = new List<Task>(parts.Count);
+            foreach (var part in parts)
+            {
+                tempFiles.Add(part.Path);
+                tasks.Add(DownloadRangeAsync(client, url, part.Start, part.End, part.Path, add, token));
+            }
+            await Task.WhenAll(tasks);
+
+            await using (var output = File.Create(filePath))
+            {
+                foreach (var part in parts)
+                {
+                    await using var input = File.OpenRead(part.Path);
+                    await input.CopyToAsync(output, token);
+                }
+                await output.FlushAsync(token);
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // 分段下载失败（个别分段被拒/网络抖动）时回退单线程，保证能下完。
+            await FetchToFile(url, filePath, progress, token);
+        }
+        finally
+        {
+            foreach (var path in tempFiles)
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                catch
+                {
+                    // 忽略
+                }
+            }
+        }
+    }
+
+    private static async Task DownloadRangeAsync(HttpClient client, string url, long start, long end, string path, Action<long> add, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new RangeHeaderValue(start, end);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.PartialContent)
+            throw new HttpRequestException($"服务器未返回分段内容（HTTP {(int)response.StatusCode}）");
+
+        await using var source = await response.Content.ReadAsStreamAsync(token);
+        await using var target = File.Create(path);
+        var buffer = new byte[81920];
+        int count;
+        while ((count = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+        {
+            await target.WriteAsync(buffer.AsMemory(0, count), token);
+            add(count);
+        }
+        await target.FlushAsync(token);
+    }
+
+    /// <summary>
     /// 用较长的超时读取一个小文件（如离线库的版本清单 latest.json），并走插件代理。
     /// 避免用默认 5 秒超时读 GitHub 文件时被代理/网络拖慢导致更新在第一步就失败。
     /// </summary>
@@ -116,7 +235,7 @@ public partial class BangumiApi(OAuthStore store)
     /// 创建带代理的 HTTP 客户端。配置了 <c>ProxyServerUrl</c> 时使用指定代理，
     /// 否则不使用代理（也不使用系统代理或环境变量）。
     /// </summary>
-    public static HttpClient CreateHttpClient(bool allowAutoRedirect = true)
+    public static HttpClient CreateHttpClient(bool allowAutoRedirect = true, int maxConnectionsPerServer = 0)
     {
         // 保持进程级默认代理与配置同步（仅对 bgm.tv 生效），让核心的图片下载也能走代理。
         Plugin.ApplyDefaultProxy();
@@ -133,6 +252,8 @@ public partial class BangumiApi(OAuthStore store)
             UseProxy = hasProxy,
             Proxy = hasProxy ? new WebProxy(proxyUri) { BypassProxyOnLocal = false } : null
         };
+        if (maxConnectionsPerServer > 0)
+            handler.MaxConnectionsPerServer = maxConnectionsPerServer;
         if (Configuration.IgnoreSslErrors)
             handler.ServerCertificateCustomValidationCallback = static (_, _, _, _) => true;
 #pragma warning restore CA2000, CA5399, CA5400
