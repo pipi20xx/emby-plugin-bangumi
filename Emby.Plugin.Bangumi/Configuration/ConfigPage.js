@@ -31,8 +31,10 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 container.querySelector('#bangumi-oauth-btn').style.display = 'none';
                 container.querySelector('#bangumi-oauth-refresh').style.display = '';
                 container.querySelector('#bangumi-oauth-delete').style.display = '';
-                container.querySelector('.bangumi-user-info .user-avatar').innerHTML = '<img src="' + data.avatar + '" />';
-                container.querySelector('.bangumi-user-info .user-name').textContent = data.nickname;
+                container.querySelector('.bangumi-user-info .user-avatar').innerHTML = data.avatar
+                    ? '<img src="' + data.avatar + '" />'
+                    : '<span class="material-icons person"></span>';
+                container.querySelector('.bangumi-user-info .user-name').textContent = data.nickname || 'Bangumi 用户';
                 container.querySelector('.bangumi-user-info .profile-link').href = data.url;
                 container.querySelector('.bangumi-oauth-status').innerHTML = '<p><span class="material-icons schedule"></span> 授权时间: ' + new Date(data.effective).toLocaleString() + '</p><p><span class="material-icons more_time"></span> 过期时间: ' + new Date(data.expire).toLocaleString() + '</p>';
             });
@@ -46,6 +48,14 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                     if (!element) return;
                     if (element.type === 'checkbox') {
                         element.checked = config[configKey];
+                    } else if (element.tagName === 'SELECT') {
+                        var val = config[configKey];
+                        element.value = val;
+                        // 兼容枚举被序列化成数字的情况（如 ArchiveUsageMode = 0/1/2）。
+                        if (element.value !== String(val) && val !== null && val !== undefined && !isNaN(parseInt(val, 10))) {
+                            var idx = parseInt(val, 10);
+                            if (idx >= 0 && idx < element.options.length) element.selectedIndex = idx;
+                        }
                     } else {
                         element.value = config[configKey];
                     }
@@ -83,15 +93,31 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             if (el) el.textContent = text || '';
         }
 
+        function setArchiveProgress(percent, visible) {
+            var wrap = container.querySelector('#bangumi-archive-progress');
+            var bar = container.querySelector('#bangumi-archive-bar');
+            if (!wrap || !bar) return;
+            if (visible) {
+                wrap.style.display = '';
+                var p = Math.max(0, Math.min(100, percent || 0));
+                bar.style.width = p + '%';
+            } else {
+                wrap.style.display = 'none';
+                bar.style.width = '0%';
+            }
+        }
+
         function loadArchiveStatus() {
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Archive/Status')).then(function (res) {
                 var running = res && (res.Running === true || res.running === true);
                 var progress = (res && (res.Progress || res.progress)) || 0;
                 if (running) {
                     setArchiveStatusText('正在更新离线库… ' + Math.round(progress) + '%');
+                    setArchiveProgress(progress, true);
                     setTimeout(loadArchiveStatus, 3000);
                     return;
                 }
+                setArchiveProgress(0, false);
                 if (!res || !(res.Exists === true || res.exists === true)) {
                     var msg = res && (res.Message || res.message);
                     if (msg) {
@@ -108,17 +134,20 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 var time = res.Time || res.time;
                 setArchiveStatusText('已就绪 · 版本 ' + verText + ' · ' + mb + ' MB' + (time ? ' · ' + new Date(time).toLocaleString() : ''));
             }, function () {
+                setArchiveProgress(0, false);
                 setArchiveStatusText('状态读取失败');
             });
         }
 
         function updateArchive() {
             if (!window.confirm('将从 GitHub 下载 Bangumi 离线数据库（约数百 MB），期间请勿重复操作。确定继续？')) return;
-            setArchiveStatusText('正在后台更新，请稍后刷新状态…');
+            setArchiveStatusText('正在后台更新，请稍候…');
+            setArchiveProgress(0, true);
             ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/Bangumi/Archive/Update'), dataType: 'json' })
                 .then(function () {
-                    setTimeout(loadArchiveStatus, 2000);
+                    setTimeout(loadArchiveStatus, 1500);
                 }, function (err) {
+                    setArchiveProgress(0, false);
                     setArchiveStatusText('更新失败：' + (err && err.message ? err.message : '未知错误'));
                 });
         }
@@ -190,6 +219,22 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
             });
         }
 
+        function setupTabs() {
+            var tabs = container.querySelectorAll('.bangumi-tab');
+            var panels = container.querySelectorAll('.bangumi-tab-panel');
+            Array.prototype.forEach.call(tabs, function (tab) {
+                tab.addEventListener('click', function () {
+                    var name = tab.getAttribute('data-tab');
+                    Array.prototype.forEach.call(tabs, function (t) {
+                        t.classList.toggle('active', t === tab);
+                    });
+                    Array.prototype.forEach.call(panels, function (panel) {
+                        panel.classList.toggle('hide', panel.getAttribute('data-tab') !== name);
+                    });
+                });
+            });
+        }
+
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
             if (!oauthStateLoaded) {
@@ -211,6 +256,8 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         container.addEventListener('viewshow', onLoad);
         container.addEventListener('viewhide', onUnload);
+
+        setupTabs();
 
         container.querySelector('#bangumiConfigurationForm').addEventListener('change', saveConfiguration);
 
