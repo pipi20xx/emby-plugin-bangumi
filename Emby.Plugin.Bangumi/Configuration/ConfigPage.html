@@ -442,7 +442,8 @@
                     <div class="fieldDescription">
                         <strong>关闭</strong>：完全走在线 API（等同未启用离线库）。<br />
                         <strong>离线优先</strong>：先查本地离线库，查不到或关系不全再回退在线 API（推荐）。<br />
-                        <strong>仅离线</strong>：只查本地库，缺失返回空、不发在线读请求；适合断网/API 不可用时的应急。
+                        <strong>仅离线</strong>：元数据只查本地库，缺失返回空、不发在线读请求；但<strong>封面/头像仍需联网获取</strong>
+                        （离线库不含图片），断网时就没有图。
                     </div>
                 </div>
                 <div class="inputContainer">

@@ -41,10 +41,6 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
         if (item is null || !int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
             return new DynamicImageResponse();
 
-        // 仅离线模式不请求网络（此时头像也无法获取）。
-        if (Plugin.Instance?.Configuration?.ArchiveUsageMode == ArchiveUsageMode.ArchiveOnly)
-            return new DynamicImageResponse();
-
         string? imageUrl;
         try
         {

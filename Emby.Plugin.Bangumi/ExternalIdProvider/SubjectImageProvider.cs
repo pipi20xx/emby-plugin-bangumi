@@ -53,17 +53,14 @@ public class SubjectImageProvider(BangumiApi api) : IDynamicImageProvider, IHasO
         var imageUrl = ImageUrlRewriter.Rewrite(subject?.DefaultImage);
         if (string.IsNullOrWhiteSpace(imageUrl) || ImageUrlNormalizer.IsNoIconSubjectImage(imageUrl))
         {
-            // 离线库不含图片；非“仅离线”模式下回退到在线图片重定向。
-            if (Plugin.Instance?.Configuration?.ArchiveUsageMode != ArchiveUsageMode.ArchiveOnly)
+            // 离线库不含图片：无论哪种模式（包括“仅离线”）都尝试在线取图；无网络时自然失败、不显示。
+            try
             {
-                try
-                {
-                    imageUrl = ImageUrlRewriter.Rewrite(await api.GetSubjectImage(id, "large", cancellationToken));
-                }
-                catch
-                {
-                    imageUrl = null;
-                }
+                imageUrl = ImageUrlRewriter.Rewrite(await api.GetSubjectImage(id, "large", cancellationToken));
+            }
+            catch
+            {
+                imageUrl = null;
             }
         }
 
