@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
@@ -10,14 +10,23 @@ namespace Emby.Plugin.Bangumi.OAuth;
 
 public partial class OAuthUser
 {
+    [JsonPropertyName("avatar")]
     public string? Avatar { get; set; }
 
+    [JsonPropertyName("nickName")]
     public string? NickName { get; set; }
 
+    [JsonPropertyName("profileUrl")]
     public string? ProfileUrl { get; set; }
 
     [JsonIgnore]
     public bool Expired => ExpireTime < DateTime.Now;
+
+    /// <summary>
+    /// 是否已尝试拉取过用户资料（头像/昵称）。避免每次打开配置页都因头像为空而重复请求 Bangumi。
+    /// </summary>
+    [JsonPropertyName("profileLoaded")]
+    public bool ProfileLoaded { get; set; }
 
     public async Task GetProfile(BangumiApi api, CancellationToken cancellationToken = default)
     {
@@ -27,6 +36,7 @@ public partial class OAuthUser
         Avatar = user.UserAvatar.Large;
         NickName = user.NickName;
         ProfileUrl = user.URL;
+        ProfileLoaded = true;
     }
 
     public async Task Refresh(HttpClient httpClient, CancellationToken cancellationToken = default)

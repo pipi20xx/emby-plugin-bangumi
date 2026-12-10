@@ -58,7 +58,7 @@ public class OAuthStore
     {
         if (!Directory.Exists(_applicationPaths.PluginConfigurationsPath))
             Directory.CreateDirectory(_applicationPaths.PluginConfigurationsPath);
-        File.WriteAllText(StorePath, JsonSerializer.Serialize(_users));
+        File.WriteAllText(StorePath, JsonSerializer.Serialize(_users, Constants.JsonSerializerOptions));
     }
 
     public bool Contains(string userId)

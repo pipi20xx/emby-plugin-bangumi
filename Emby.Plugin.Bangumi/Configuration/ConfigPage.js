@@ -6,6 +6,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         var pluginId = "41b59f1b-a6cf-474a-b416-785379cbd856";
         var container = document.querySelector('#bangumiConfigurationPage:not(.hide)');
         var configuration = {};
+        var oauthStateLoaded = false;
 
         function windowMessageHandler(e) {
             if (e.data === 'BANGUMI-OAUTH-COMPLETE') {
@@ -15,6 +16,7 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function loadOAuthState() {
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/OAuthState')).then(function (data) {
+                oauthStateLoaded = true;
                 if (!data) {
                     container.querySelector('#bangumi-oauth-btn').textContent = '授权登录 Bangumi';
                     container.querySelector('#bangumi-oauth-btn').style.display = '';
@@ -178,7 +180,12 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function onLoad() {
             window.addEventListener("message", windowMessageHandler);
-            wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus()]));
+            if (!oauthStateLoaded) {
+                wrapLoading(Promise.all([loadConfiguration(), loadOAuthState(), loadUpdateInfo(), loadArchiveStatus()]));
+            } else {
+                // 已经加载过授权信息就不再重复请求，避免每次进入页面时“账号授权”重新闪烁/拉头像。
+                Promise.all([loadConfiguration(), loadUpdateInfo(), loadArchiveStatus()]);
+            }
         }
 
         function onUnload() {

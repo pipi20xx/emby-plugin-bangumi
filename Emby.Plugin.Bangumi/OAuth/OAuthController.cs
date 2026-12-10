@@ -78,9 +78,18 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
             return "null";
         }
 
-        if (string.IsNullOrEmpty(info.Avatar))
+        if (!info.ProfileLoaded && string.IsNullOrEmpty(info.Avatar))
         {
-            await info.GetProfile(api);
+            // 仅在首次且资料缺失时拉取一次，失败也标记已尝试，避免每次打开配置页都重复请求。
+            try
+            {
+                await info.GetProfile(api);
+            }
+            catch
+            {
+                // 忽略：资料不是授权必需项
+            }
+            info.ProfileLoaded = true;
             store.Save();
         }
 
@@ -131,6 +140,16 @@ public class OAuthController(BangumiApi api, OAuthStore store, ILogger log, ISes
         result.AccessToken = request.token;
         result.EffectiveTime = DateTime.Now;
         result.RefreshToken = "";
+        // 手动填 Token 时顺带拉一次用户资料（头像/昵称），避免配置页每次打开都去请求。
+        try
+        {
+            await result.GetProfile(api);
+        }
+        catch
+        {
+            // 忽略：资料不是授权必需项
+        }
+        result.ProfileLoaded = true;
         store.Load();
         store.Set(user.Id, result);
         store.Save();
