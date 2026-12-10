@@ -42,6 +42,12 @@ public class ArchiveDownloadTask(BangumiApi api, ILogger log) : IScheduledTask
 
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        if (!(Plugin.Instance?.Configuration?.AutoUpdateArchive ?? false))
+        {
+            log.Info("自动更新离线库未开启，跳过");
+            return;
+        }
+
         var archive = Plugin.Archive;
         if (archive == null)
         {

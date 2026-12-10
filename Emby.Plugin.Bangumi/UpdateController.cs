@@ -346,11 +346,13 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     private static HttpClient CreateUpdateHttpClient(TimeSpan timeout)
     {
         var handler = new HttpClientHandler { AllowAutoRedirect = true };
-        var proxyUrl = Plugin.Instance?.Configuration?.ProxyServerUrl;
+        var proxyUrl = Plugin.Instance?.Configuration?.ProxyServerUrl?.Trim().Trim('"');
+        if (!string.IsNullOrWhiteSpace(proxyUrl) && !proxyUrl.Contains("://"))
+            proxyUrl = "http://" + proxyUrl;
         if (!string.IsNullOrWhiteSpace(proxyUrl) && Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
         {
             handler.UseProxy = true;
-            handler.Proxy = new WebProxy(proxyUri);
+            handler.Proxy = new WebProxy(proxyUri) { BypassProxyOnLocal = false };
         }
 
         var client = new HttpClient(handler, true) { Timeout = timeout };

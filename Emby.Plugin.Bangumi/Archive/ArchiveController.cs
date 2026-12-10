@@ -76,7 +76,8 @@ public class ArchiveController(BangumiApi api, ILogger log) : IService, IRequire
             Size = size,
             Time = time,
             Version = version,
-            Message = message
+            Message = message,
+            Proxy = Plugin.Instance?.Configuration?.ProxyServerUrl
         });
     }
 

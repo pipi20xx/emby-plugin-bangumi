@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -68,6 +69,9 @@ public static class ArchiveSyncService
         {
             Directory.CreateDirectory(archive.BasePath);
             Directory.CreateDirectory(archive.TempPath);
+
+            var proxy = Plugin.Instance?.Configuration?.ProxyServerUrl;
+            log.Info($"离线库更新开始：代理={(string.IsNullOrWhiteSpace(proxy) ? "未配置（直连）" : proxy)}");
 
             var meta = await GetLatestArchiveMeta(api, token);
             var version = new ArchiveVersion(meta.Id, meta.UpdateTime, meta.Size);
@@ -149,7 +153,7 @@ public static class ArchiveSyncService
         }
         catch (Exception ex)
         {
-            log.Error($"离线库更新失败: {ex.Message}");
+            log.Error($"离线库更新失败: {ex}");
             var fail = new ArchiveUpdateResult(false, ex.Message, null);
             SetFinished(fail.Message);
             return fail;
@@ -184,7 +188,9 @@ public static class ArchiveSyncService
 
     private static async Task<ArchiveReleaseMeta> GetLatestArchiveMeta(BangumiApi api, CancellationToken token)
     {
-        var meta = await api.Get<ArchiveReleaseMeta>(ArchiveReleaseUrl, null, token, useCache: false);
+        // 清单必须走代理，且给足超时（默认 5 秒读 GitHub 常常不够）。
+        var json = await api.FetchString(ArchiveReleaseUrl, TimeSpan.FromSeconds(60), token);
+        var meta = JsonSerializer.Deserialize<ArchiveReleaseMeta>(json, Constants.JsonSerializerOptions);
         if (meta == null || string.IsNullOrEmpty(meta.DownloadUrl))
             throw new InvalidOperationException("无法获取离线库版本信息（网络或代理不可用）");
         return meta;

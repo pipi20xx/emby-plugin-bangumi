@@ -109,6 +109,8 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
 
         function loadArchiveStatus() {
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Archive/Status')).then(function (res) {
+                var proxyEl = container.querySelector('#bangumi-archive-proxy');
+                if (proxyEl) proxyEl.textContent = (res && (res.Proxy || res.proxy)) || '未配置（直连）';
                 var running = res && (res.Running === true || res.running === true);
                 var progress = (res && (res.Progress || res.progress)) || 0;
                 if (running) {

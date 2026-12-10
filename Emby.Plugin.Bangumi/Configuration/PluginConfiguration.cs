@@ -90,4 +90,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// 离线库更新后是否提示刷新评分（复用现有“更新番剧评分”任务）。
     /// </summary>
     public bool RefreshRatingWhenArchiveUpdate { get; set; } = false;
+
+    /// <summary>
+    /// 是否每 14 天自动更新离线数据库。默认关闭；开启后由「离线数据库更新」定时任务执行。
+    /// </summary>
+    public bool AutoUpdateArchive { get; set; } = false;
 }

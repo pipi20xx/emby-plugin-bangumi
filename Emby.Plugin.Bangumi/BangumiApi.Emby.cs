@@ -100,6 +100,19 @@ public partial class BangumiApi(OAuthStore store)
     }
 
     /// <summary>
+    /// 用较长的超时读取一个小文件（如离线库的版本清单 latest.json），并走插件代理。
+    /// 避免用默认 5 秒超时读 GitHub 文件时被代理/网络拖慢导致更新在第一步就失败。
+    /// </summary>
+    public async Task<string> FetchString(string url, TimeSpan timeout, CancellationToken token)
+    {
+        using var client = CreateHttpClient();
+        client.Timeout = timeout;
+        using var response = await client.GetAsync(url, token);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(token);
+    }
+
+    /// <summary>
     /// 创建带代理的 HTTP 客户端。配置了 <c>ProxyServerUrl</c> 时使用指定代理，
     /// 否则不使用代理（也不使用系统代理或环境变量）。
     /// </summary>
@@ -108,13 +121,17 @@ public partial class BangumiApi(OAuthStore store)
         // 保持进程级默认代理与配置同步（仅对 bgm.tv 生效），让核心的图片下载也能走代理。
         Plugin.ApplyDefaultProxy();
 
-        var proxyUrl = Configuration.ProxyServerUrl;
+        var proxyUrl = Configuration.ProxyServerUrl?.Trim().Trim('"');
+        // 兼容用户只填 127.0.0.1:7890 的情况：补上 http:// 再解析。
+        if (!string.IsNullOrWhiteSpace(proxyUrl) && !proxyUrl.Contains("://"))
+            proxyUrl = "http://" + proxyUrl;
+        var hasProxy = Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri);
 #pragma warning disable CA2000, CA5399, CA5400
         var handler = new HttpClientHandler
         {
             AllowAutoRedirect = allowAutoRedirect,
-            UseProxy = !string.IsNullOrWhiteSpace(proxyUrl),
-            Proxy = !string.IsNullOrWhiteSpace(proxyUrl) ? new WebProxy(proxyUrl) : null
+            UseProxy = hasProxy,
+            Proxy = hasProxy ? new WebProxy(proxyUri) { BypassProxyOnLocal = false } : null
         };
         if (Configuration.IgnoreSslErrors)
             handler.ServerCertificateCustomValidationCallback = static (_, _, _, _) => true;
