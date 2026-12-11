@@ -34,6 +34,8 @@ Bangumi Lite 是一个 **Emby** 元数据插件，用于从 [bgm.tv](https://bgm
 
 本插件要求 **Emby 4.9.0.33 及以上版本**，低于此版本无法启动插件。可从 [linuxserver/emby](https://hub.docker.com/r/linuxserver/emby/tags) 或 [emby/embyserver](https://hub.docker.com/r/emby/embyserver/tags) 获取满足要求的版本。
 
+> **测试环境**：当前最新版插件（v1.11.2.7）已在 **Emby 4.10.3.0**（.NET 8 运行时）上实测通过。插件以 `net6.0` 编译，可向上运行于 Emby 4.10 的 .NET 8 宿主，同时兼容 4.9.0.33 及以上版本。
+
 1. 从上方"下载"章节获取对应版本的 `Emby.Plugin.Bangumi.dll`
 2. 将 DLL 放入 `Emby 数据目录/plugins/`
 3. 重新启动 Emby
