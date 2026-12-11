@@ -526,15 +526,9 @@ public partial class BangumiApi
 
     private static PersonInfo NormalizePersonImage(PersonInfo info)
     {
-        if (Plugin.Instance?.Configuration?.PersonImageDownloadByPlugin == true)
-        {
-            // 不把图片 URL 交给 Emby 核心，改由插件的 PersonImageProvider 下载（实验）。
-            info.ImageUrl = null;
-        }
-        else
-        {
-            info.ImageUrl = ImageUrlNormalizer.Normalize(info.ImageUrl);
-        }
+        // 在线时把人物图片 URL 交给 Emby 核心下载（核心走进程级代理）；
+        // 离线优先/仅离线模式下离线库不含头像，ImageUrl 为空，由插件的 PersonImageProvider 在线补图。
+        info.ImageUrl = ImageUrlNormalizer.Normalize(info.ImageUrl);
         return info;
     }
 

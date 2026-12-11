@@ -107,9 +107,4 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool EnableActionLog { get; set; } = false;
 
-    /// <summary>
-    /// 演员/人物头像改由插件下载（实验）：不再把 PersonInfo.ImageUrl 交给 Emby 核心，
-    /// 而是依赖插件的 PersonImageProvider 在刷新人物时下载。默认关闭，保持 Emby 核心下载。
-    /// </summary>
-    public bool PersonImageDownloadByPlugin { get; set; } = false;
 }

@@ -266,6 +266,8 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         function checkForUpdate() {
             var applyBtn = container.querySelector('#bangumi-apply-update');
             applyBtn.style.display = 'none';
+            var restartBtn = container.querySelector('#bangumi-restart-server');
+            if (restartBtn) restartBtn.style.display = 'none';
             setUpdateStatus('正在检测更新…');
             return ApiClient.getJSON(ApiClient.getUrl('/Bangumi/Update/Check?remote=true')).then(function (res) {
                 var cur = res && (res.CurrentVersion || res.currentVersion);
@@ -305,8 +307,10 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 var msg = res && (res.Message || res.message);
                 var ver = res && (res.Version || res.version);
                 if (ok) {
-                    setUpdateStatus((msg || '更新完成') + (ver ? '（' + ver + '）' : ''));
+                    setUpdateStatus((msg || '更新完成') + (ver ? '（' + ver + '）' : '') + ' 可点击「重启 Emby」立即生效。');
                     applyBtn.style.display = 'none';
+                    var restartBtn = container.querySelector('#bangumi-restart-server');
+                    if (restartBtn) restartBtn.style.display = '';
                 } else {
                     setUpdateStatus('更新失败：' + (msg || '未知错误'));
                 }
@@ -314,6 +318,34 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
                 applyBtn.disabled = false;
                 setUpdateStatus('更新失败：' + (err && err.message ? err.message : '请检查网络或代理'));
             });
+        }
+
+        function restartServer() {
+            var btn = container.querySelector('#bangumi-restart-server');
+            if (btn) btn.disabled = true;
+            setUpdateStatus('正在重启 Emby，请稍候…');
+            var call;
+            try {
+                if (window.ApiClient && typeof ApiClient.restartServer === 'function') {
+                    call = ApiClient.restartServer();
+                } else {
+                    call = ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('/System/Restart') });
+                }
+            } catch (e) {
+                setUpdateStatus('重启失败：' + (e && e.message ? e.message : '未知错误'));
+                if (btn) btn.disabled = false;
+                return;
+            }
+
+            // Emby 重启时连接会短暂中断，稍后刷新页面（失败也刷新，尽量让页面恢复）
+            var scheduleReload = function () {
+                setTimeout(function () { window.location.reload(); }, 15000);
+            };
+            if (call && typeof call.then === 'function') {
+                call.then(scheduleReload, scheduleReload);
+            } else {
+                scheduleReload();
+            }
         }
 
         function setupTabs() {
@@ -365,6 +397,10 @@ define(['baseView', 'emby-scroller', 'emby-select', 'emby-input', 'emby-checkbox
         container.querySelector('#bangumi-apply-update').addEventListener('click', function (e) {
             e.preventDefault();
             applyUpdate();
+        });
+        container.querySelector('#bangumi-restart-server').addEventListener('click', function (e) {
+            e.preventDefault();
+            if (window.confirm('确定立即重启 Emby？重启期间服务会短暂中断，页面稍后会自动刷新。')) restartServer();
         });
         container.querySelector('#bangumi-archive-update').addEventListener('click', function (e) {
             e.preventDefault();

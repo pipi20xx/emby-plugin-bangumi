@@ -339,21 +339,7 @@
                         · 封面由插件自己下载（不走 Emby 核心的下载通道），因此会使用上面的「HTTP 代理」；若填了「图片反代地址」，则改为从反代地址下载。<br />
                         · 新添加或重新抓取的条目自动生效；<strong>已有封面的旧条目需执行一次「刷新元数据 → 替换所有图片」</strong>才会切换。<br />
                         · 图片提供器已改为动态下载，Emby 的「识别 → 远程图片」列表不再显示 Bangumi 图片（不影响自动刮削的封面，搜索结果缩略图仍会显示）。<br />
-                        · 演员/人物图片：默认由 Emby 核心按人物图片 URL 下载（会走上面配置的进程级代理，仅对 bgm.tv 生效）。
-                        修改代理后需<strong>重启 Emby</strong>才会对演员图生效（核心会缓存 HTTP 客户端，代理在首次请求时即被固定）。
-                        如需完全由插件下载，可勾选下面的「演员/人物头像由插件下载（实验）」。
-                    </div>
-                </div>
-                <div class="selectContainer">
-                    <div class="checkboxContainer checkboxContainer-withDescription">
-                        <label class="emby-checkbox-label">
-                            <input id="PersonImageDownloadByPlugin" is="emby-checkbox" type="checkbox" />
-                            <span>演员/人物头像由插件下载（实验）</span>
-                        </label>
-                        <div class="fieldDescription">
-                            默认由 Emby 核心下载人物图片。勾选后，插件不再把图片 URL 交给核心，而是由插件的 PersonImageProvider 下载并缓存；
-                            部分 Emby 版本可能需要手动「刷新人物 / 刷新元数据」后才会显示。若发现演员头像消失，请取消勾选。
-                        </div>
+                        · 演员/人物图片：在线时由 Emby 核心按人物图片 URL 下载（会走上面配置的进程级代理，仅对 bgm.tv 生效）；离线优先/仅离线模式下因离线库不含头像，改由插件在线补图。修改代理后需<strong>重启 Emby</strong>才会对核心下载的演员图生效（核心会缓存 HTTP 客户端，代理在首次请求时即被固定）。
                     </div>
                 </div>
                 <div class="inputContainer">
@@ -548,10 +534,18 @@
                             style="display: none; margin-left: 8px">
                             <span>立即更新</span>
                         </button>
+                        <button
+                            class="raised emby-button"
+                            id="bangumi-restart-server"
+                            is="emby-button"
+                            type="button"
+                            style="display: none; margin-left: 8px">
+                            <span>重启 Emby</span>
+                        </button>
                     </div>
                     <div class="fieldDescription" id="bangumi-update-status" style="margin-top: 8px"></div>
                     <div class="fieldDescription" style="margin-top: 6px">
-                        「检测更新」以 GitHub API 为准（实时、不走 CDN 缓存）；「立即更新」会下载新 DLL 覆盖插件文件，<strong>重启 Emby 后生效</strong>。
+                        「检测更新」以 GitHub API 为准（实时、不走 CDN 缓存）；「立即更新」会下载新 DLL 覆盖插件文件，完成后点击出现的「重启 Emby」按钮即可立即生效。
                     </div>
                 </div>
                 <div class="inputContainer">
