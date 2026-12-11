@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Emby.Plugin.Bangumi.Proxy;
 
 namespace Emby.Plugin.Bangumi;
 
@@ -41,7 +42,7 @@ public static class PluginLog
         }
     }
 
-    public static List<PluginLogEntry> Snapshot()
+    public static IReadOnlyList<PluginLogEntry> Snapshot()
     {
         lock (Sync)
         {
@@ -60,16 +61,11 @@ public static class PluginLog
     /// <summary>当前代理状态文本（隐藏用户名密码，只显示 scheme://host:port 或“直连”）。</summary>
     public static string ProxyText()
     {
-        var raw = Plugin.Instance?.Configuration?.ProxyServerUrl?.Trim().Trim('"');
-        if (string.IsNullOrWhiteSpace(raw))
-            return "直连";
-        if (!raw.Contains("://"))
-            raw = "http://" + raw;
-        if (Uri.TryCreate(raw, UriKind.Absolute, out var uri))
-        {
-            var host = uri.Host + (uri.IsDefaultPort ? "" : ":" + uri.Port);
-            return "代理 " + uri.Scheme + "://" + host;
-        }
-        return "代理（配置无效）";
+        var proxy = ProxySettings.Parse(Plugin.Instance?.Configuration?.ProxyServerUrl);
+        if (!proxy.HasProxy) return "直连";
+
+        var uri = proxy.Address!;
+        var host = uri.Host + (uri.IsDefaultPort ? "" : ":" + uri.Port);
+        return "代理 " + uri.Scheme + "://" + host;
     }
 }

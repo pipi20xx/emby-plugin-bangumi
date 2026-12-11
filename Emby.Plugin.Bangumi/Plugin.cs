@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net.Http;
 using Emby.Plugin.Bangumi.Archive;
 using Emby.Plugin.Bangumi.Configuration;
+using Emby.Plugin.Bangumi.Proxy;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
@@ -62,25 +62,30 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     }
 
     /// <summary>
-    /// 在插件启动时把进程级 <see cref="HttpClient.DefaultProxy"/> 设为内置代理（仅对 bgm.tv / *.bgm.tv 生效），
+    /// 把插件配置的代理注入进程级默认代理（仅对 bgm.tv / *.bgm.tv 生效），
     /// 让 Emby 核心自己的下载（如演员/人物图片 SaveImageFromRemoteUrl）也走代理。
     ///
-    /// 放在启动时机而非请求时：.NET 会缓存/提前创建 HTTP 客户端，设置太晚就不生效。
+    /// 只在插件加载与配置变更时调用：核心按 host 缓存 HttpClient，其代理在 handler 首次请求时
+    /// 就已冻结，运行期反复赋值没有意义。
     /// 整体 try/catch，任何异常都不影响插件加载。
     /// </summary>
     internal static void ApplyDefaultProxy()
     {
         try
         {
-            var proxyUrl = Instance?.Configuration?.ProxyServerUrl;
-            if (string.IsNullOrWhiteSpace(proxyUrl) || !Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
-                return;
-            HttpClient.DefaultProxy = new SelectiveWebProxy(proxyUri);
+            ProxyApplier.Apply(ProxySettings.Parse(Instance?.Configuration?.ProxyServerUrl));
         }
         catch
         {
             // 忽略：插件自身的请求仍会走显式代理。
         }
+    }
+
+    /// <summary>配置变更后立即重设进程级默认代理，使新增/清空代理即时生效。</summary>
+    public override void UpdateConfiguration(BasePluginConfiguration configuration)
+    {
+        base.UpdateConfiguration(configuration);
+        ApplyDefaultProxy();
     }
 
     public override string Name => Constants.PluginName;

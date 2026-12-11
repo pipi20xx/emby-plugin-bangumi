@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Emby.Plugin.Bangumi.Proxy;
 using MediaBrowser.Common.Extensions;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Logging;
@@ -385,19 +386,17 @@ public class UpdateController(ILogger log) : IService, IRequiresRequest
     }
 
     /// <summary>
-    /// 更新专用 HttpClient：优先用插件配置的 HTTP 代理；未配置时回落到系统/环境代理。
+    /// 更新专用 HttpClient：使用插件配置的 HTTP 代理；未配置时直连（与插件其它请求保持一致）。
     /// </summary>
     private static HttpClient CreateUpdateHttpClient(TimeSpan timeout)
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true };
-        var proxyUrl = Plugin.Instance?.Configuration?.ProxyServerUrl?.Trim().Trim('"');
-        if (!string.IsNullOrWhiteSpace(proxyUrl) && !proxyUrl.Contains("://"))
-            proxyUrl = "http://" + proxyUrl;
-        if (!string.IsNullOrWhiteSpace(proxyUrl) && Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri))
+        var proxy = ProxySettings.Parse(Plugin.Instance?.Configuration?.ProxyServerUrl);
+        var handler = new HttpClientHandler
         {
-            handler.UseProxy = true;
-            handler.Proxy = new WebProxy(proxyUri) { BypassProxyOnLocal = false };
-        }
+            AllowAutoRedirect = true,
+            UseProxy = proxy.HasProxy,
+            Proxy = proxy.CreateWebProxy()
+        };
 
         var client = new HttpClient(handler, true) { Timeout = timeout };
         var version = Plugin.Instance?.Version?.ToString() ?? "0.0.0.0";

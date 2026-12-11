@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Emby.Plugin.Bangumi.Archive;
 using Emby.Plugin.Bangumi.Configuration;
 using Emby.Plugin.Bangumi.OAuth;
+using Emby.Plugin.Bangumi.Proxy;
 using MediaBrowser.Common.Net;
 using HttpRequestOptions = MediaBrowser.Common.Net.HttpRequestOptions;
 
@@ -240,17 +241,13 @@ public partial class BangumiApi(OAuthStore store)
         // 保持进程级默认代理与配置同步（仅对 bgm.tv 生效），让核心的图片下载也能走代理。
         Plugin.ApplyDefaultProxy();
 
-        var proxyUrl = Configuration.ProxyServerUrl?.Trim().Trim('"');
-        // 兼容用户只填 127.0.0.1:7890 的情况：补上 http:// 再解析。
-        if (!string.IsNullOrWhiteSpace(proxyUrl) && !proxyUrl.Contains("://"))
-            proxyUrl = "http://" + proxyUrl;
-        var hasProxy = Uri.TryCreate(proxyUrl, UriKind.Absolute, out var proxyUri);
+        var proxy = ProxySettings.Parse(Configuration.ProxyServerUrl);
 #pragma warning disable CA2000, CA5399, CA5400
         var handler = new HttpClientHandler
         {
             AllowAutoRedirect = allowAutoRedirect,
-            UseProxy = hasProxy,
-            Proxy = hasProxy ? new WebProxy(proxyUri) { BypassProxyOnLocal = false } : null
+            UseProxy = proxy.HasProxy,
+            Proxy = proxy.CreateWebProxy()
         };
         if (maxConnectionsPerServer > 0)
             handler.MaxConnectionsPerServer = maxConnectionsPerServer;
