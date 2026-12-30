@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediaBrowser.Controller.Entities;
 using PersonEntityType = MediaBrowser.Model.Entities.PersonType;
@@ -12,6 +13,9 @@ public class RelatedCharacter
 
     public string Name { get; set; } = "";
 
+    [JsonPropertyName("name_cn")]
+    public string? ChineseNameRaw { get; set; }
+
     public CharacterType Type { get; set; }
 
     public Dictionary<string, string>? Images { get; set; }
@@ -19,21 +23,46 @@ public class RelatedCharacter
     [JsonIgnore]
     public string? DefaultImage => Images?.GetValueOrDefault("large");
 
+    [JsonPropertyName("infobox")]
+    public JsonElement? JsonInfoBox
+    {
+        get => null;
+        set => InfoBox = InfoBox.ParseJson(value!.Value);
+    }
+
+    [JsonIgnore]
+    public InfoBox? InfoBox { get; set; }
+
+    [JsonIgnore]
+    public string? ChineseName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(ChineseNameRaw))
+                return ChineseNameRaw;
+            var chineseName = InfoBox?.Get("简体中文名");
+            return string.IsNullOrWhiteSpace(chineseName) ? null : chineseName;
+        }
+    }
+
+    [JsonIgnore]
+    public string DisplayName => ChineseName ?? Name;
+
     public string Relation { get; set; } = "";
 
     public IEnumerable<Person>? Actors { get; set; } = [];
 
     public IEnumerable<PersonInfo> ToPersonInfos()
     {
-        if (Actors == null)
+        if (Actors == null || Relation is not ("主角" or "配角"))
             return [];
         return Actors.Select(actor =>
         {
             var info = new PersonInfo
             {
                 Name = actor.Name,
-                Role = Name,
-                ImageUrl = actor.DefaultImage,
+                Role = DisplayName,
+                ImageUrl = DefaultImage,
                 Type = PersonEntityType.Actor
             };
             info.ProviderIds.Add(Constants.ProviderName, $"{actor.Id}");

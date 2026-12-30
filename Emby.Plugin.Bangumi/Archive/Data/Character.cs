@@ -25,4 +25,17 @@ public class Character
 
     [JsonPropertyName("summary")]
     public string Summary { get; set; } = "";
+
+    public InfoBox? ToInfoBox()
+    {
+        if (string.IsNullOrWhiteSpace(RawInfoBox)) return null;
+        try
+        {
+            return InfoBox.ParseString(RawInfoBox);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }

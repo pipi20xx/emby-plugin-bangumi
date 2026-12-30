@@ -490,16 +490,37 @@ public partial class BangumiApi
         }
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
-        return characters?
+        var relatedCharacters = characters?
+            .Where(c => c.Relation is "主角" or "配角")
+            .ToList() ?? [];
+
+        if (!ArchiveOnly)
+        {
+            foreach (var character in relatedCharacters.Where(c => c.DefaultImage == null || c.ChineseName == null))
+            {
+                var detail = await GetCharacter(character.Id, token);
+                if (detail == null) continue;
+                character.Images ??= detail.Images;
+                character.InfoBox ??= detail.InfoBox;
+                character.ChineseNameRaw ??= detail.ChineseNameRaw;
+            }
+        }
+
+        return relatedCharacters
             .OrderBy(c => c.Relation switch
             {
                 "主角" => 0,
                 "配角" => 1,
-                "客串" => 2,
-                _ => 3
+                _ => 2
             })
             .SelectMany(character => character.ToPersonInfos())
             .Select(NormalizePersonImage) ?? [];
+    }
+
+    public async Task<RelatedCharacter?> GetCharacter(int id, CancellationToken token)
+    {
+        if (id <= 0) return null;
+        return await Get<RelatedCharacter>($"{BaseUrl}/v0/characters/{id}", token);
     }
 
     public async Task<IEnumerable<RelatedPerson>?> GetSubjectPersons(int id, CancellationToken token)

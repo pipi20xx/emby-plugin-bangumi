@@ -119,7 +119,8 @@ public class SubjectCharacterRelation
                 Name = character.Name,
                 Type = character.Role,
                 Relation = type switch { 1 => "主角", 2 => "配角", 3 => "客串", _ => "" },
-                Actors = people
+                Actors = people,
+                InfoBox = character.ToInfoBox()
             });
         }
         return result.Count > 0 ? result : null;
