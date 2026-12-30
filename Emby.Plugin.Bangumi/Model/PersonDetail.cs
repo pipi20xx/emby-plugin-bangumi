@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Emby.Plugin.Bangumi.Configuration;
@@ -61,7 +62,34 @@ public class PersonDetail : Person
     public string TranslatedName => Configuration.PersonTranslationPreference switch
     {
         TranslationPreferenceType.Original => Name,
-        TranslationPreferenceType.Chinese => InfoBox?.Get("简体中文名") ?? Name,
+        TranslationPreferenceType.Chinese => ChineseName ?? Name,
         _ => Name
     };
+
+    [JsonPropertyName("name_cn")]
+    public string? ChineseNameRaw { get; set; }
+
+    [JsonPropertyName("nameCN")]
+    public string? ChineseNameAlt { get; set; }
+
+    [JsonIgnore]
+    public string? ChineseName
+    {
+        get
+        {
+            foreach (var value in new[]
+                     {
+                         ChineseNameRaw,
+                         ChineseNameAlt,
+                         InfoBox?.Get("简体中文名"),
+                         InfoBox?.Get("中文名"),
+                         InfoBox?.Get("简体中文名/中文名")
+                     })
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                    return WebUtility.HtmlDecode(value).Trim();
+            }
+            return null;
+        }
+    }
 }

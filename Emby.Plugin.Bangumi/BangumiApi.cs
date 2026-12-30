@@ -245,6 +245,20 @@ public partial class BangumiApi
     {
         [JsonPropertyName("eps")]
         public List<LegacyEpisode>? Eps { get; set; }
+
+        [JsonPropertyName("crt")]
+        public List<LegacyPerson>? Characters { get; set; }
+
+        [JsonPropertyName("staff")]
+        public List<LegacyPerson>? Staff { get; set; }
+    }
+
+    private class LegacyPerson
+    {
+        public int Id { get; set; }
+
+        [JsonPropertyName("name_cn")]
+        public string? NameCn { get; set; }
     }
 
     private class LegacyEpisode
@@ -490,8 +504,57 @@ public partial class BangumiApi
         }
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
-        return characters?
+        var selected = characters?
             .Where(c => c.Relation is "主角" or "配角")
+            .ToList() ?? [];
+
+        if (selected.Count > 0)
+        {
+            Dictionary<int, string> legacyNames = ArchiveOnly
+                ? []
+                : await GetLegacyPeopleChineseNames(id, token);
+
+            foreach (var character in selected)
+            {
+                if (legacyNames.TryGetValue(character.Id, out var legacyName))
+                {
+                    character.ChineseNameRaw = legacyName;
+                }
+                else if (!ArchiveOnly && character.ChineseName == null)
+                {
+                    try
+                    {
+                        var detail = await GetCharacter(character.Id, token);
+                        if (detail != null)
+                        {
+                            character.ChineseNameRaw ??= detail.ChineseNameRaw;
+                            character.ChineseNameAlt ??= detail.ChineseNameAlt;
+                            character.InfoBox ??= detail.InfoBox;
+                        }
+                    }
+                    catch (Exception) when (!token.IsCancellationRequested)
+                    {
+                        // 单个角色详情失败不影响其它角色。
+                    }
+                }
+
+                var actor = character.Actors?.FirstOrDefault();
+                if (actor == null) continue;
+                try
+                {
+                    var person = await GetPerson(actor.Id, token);
+                    var personName = person?.ChineseName;
+                    if (!string.IsNullOrWhiteSpace(personName))
+                        actor.Name = personName;
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    // 单个人物详情失败时保留原声优名。
+                }
+            }
+        }
+
+        return selected
             .OrderBy(c => c.Relation switch
             {
                 "主角" => 0,
@@ -501,6 +564,25 @@ public partial class BangumiApi
             })
             .SelectMany(character => character.ToPersonInfos())
             .Select(NormalizePersonImage) ?? [];
+    }
+
+    private async Task<Dictionary<int, string>> GetLegacyPeopleChineseNames(int subjectId, CancellationToken token)
+    {
+        var result = new Dictionary<int, string>();
+        try
+        {
+            var subject = await Get<LegacySubject>($"{BaseUrl}/subject/{subjectId}?responseGroup=large", token);
+            foreach (var entry in (subject?.Characters ?? []).Concat(subject?.Staff ?? []))
+            {
+                if (entry.Id <= 0 || string.IsNullOrWhiteSpace(entry.NameCn)) continue;
+                result[entry.Id] = WebUtility.HtmlDecode(entry.NameCn).Trim();
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // legacy 接口失败时，角色中文名由 v0 角色详情兜底。
+        }
+        return result;
     }
 
     public async Task<RelatedCharacter?> GetCharacter(int id, CancellationToken token)

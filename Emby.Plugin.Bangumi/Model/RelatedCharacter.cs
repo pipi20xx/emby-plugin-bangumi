@@ -17,6 +17,9 @@ public class RelatedCharacter
     [JsonPropertyName("name_cn")]
     public string? ChineseNameRaw { get; set; }
 
+    [JsonPropertyName("nameCN")]
+    public string? ChineseNameAlt { get; set; }
+
     public CharacterType Type { get; set; }
 
     public Dictionary<string, string>? Images { get; set; }
@@ -39,10 +42,22 @@ public class RelatedCharacter
     {
         get
         {
-            if (!string.IsNullOrWhiteSpace(ChineseNameRaw))
-                return ChineseNameRaw;
-            var chineseName = InfoBox?.Get("简体中文名");
-            return string.IsNullOrWhiteSpace(chineseName) ? null : chineseName;
+            foreach (var value in new[]
+                     {
+                         ChineseNameRaw,
+                         ChineseNameAlt,
+                         InfoBox?.Get("简体中文名"),
+                         InfoBox?.Get("中文名"),
+                         InfoBox?.Get("简体中文名/中文名")
+                     })
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+                var first = value.Split('\n', 2)[0].Trim();
+                if (!string.IsNullOrWhiteSpace(first))
+                    return WebUtility.HtmlDecode(first);
+            }
+            return null;
         }
     }
 
