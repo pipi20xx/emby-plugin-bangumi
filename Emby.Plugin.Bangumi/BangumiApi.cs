@@ -491,6 +491,7 @@ public partial class BangumiApi
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
         return characters?
+            .Where(c => c.Relation is "主角" or "配角")
             .OrderBy(c => c.Relation switch
             {
                 "主角" => 0,

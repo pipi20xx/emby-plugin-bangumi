@@ -55,6 +55,8 @@ public class RelatedCharacter
 
     public IEnumerable<PersonInfo> ToPersonInfos()
     {
+        if (Relation is not ("主角" or "配角"))
+            return [];
         var actor = Actors?.FirstOrDefault();
         var info = new PersonInfo
         {
