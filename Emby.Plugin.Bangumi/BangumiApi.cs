@@ -490,28 +490,13 @@ public partial class BangumiApi
         }
         characters ??= await Get<IEnumerable<RelatedCharacter>>($"{BaseUrl}/v0/subjects/{id}/characters", token);
 
-        var relatedCharacters = characters?
-            .Where(c => c.Relation is "主角" or "配角")
-            .ToList() ?? [];
-
-        if (!ArchiveOnly)
-        {
-            foreach (var character in relatedCharacters.Where(c => c.DefaultImage == null || c.ChineseName == null))
-            {
-                var detail = await GetCharacter(character.Id, token);
-                if (detail == null) continue;
-                character.Images ??= detail.Images;
-                character.InfoBox ??= detail.InfoBox;
-                character.ChineseNameRaw ??= detail.ChineseNameRaw;
-            }
-        }
-
-        return relatedCharacters
+        return characters?
             .OrderBy(c => c.Relation switch
             {
                 "主角" => 0,
                 "配角" => 1,
-                _ => 2
+                "客串" => 2,
+                _ => 3
             })
             .SelectMany(character => character.ToPersonInfos())
             .Select(NormalizePersonImage) ?? [];
