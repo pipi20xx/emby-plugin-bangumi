@@ -63,8 +63,7 @@ public class RelatedCharacter
             ImageUrl = DefaultImage ?? actor?.DefaultImage,
             Type = PersonEntityType.Actor
         };
-        if (actor != null)
-            info.ProviderIds.Add(Constants.ProviderName, $"{actor.Id}");
+        // 只挂角色 ID。不能挂声优的 Bangumi ProviderId，否则 PersonProvider 会用声优名覆盖这里的角色名。
         info.ProviderIds.Add(Constants.CharacterProviderName, $"{Id}");
         return [info];
     }
