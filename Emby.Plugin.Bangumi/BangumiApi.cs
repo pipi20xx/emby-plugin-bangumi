@@ -613,6 +613,12 @@ public partial class BangumiApi
         return person?.DefaultImage;
     }
 
+    public async Task<string?> GetCharacterImage(int id, CancellationToken token)
+    {
+        var character = await GetCharacter(id, token);
+        return character?.DefaultImage;
+    }
+
     public async Task<IEnumerable<Person>?> SearchPerson(string keyword, CancellationToken token)
     {
         var searchResult = await Post<DataList<Person>>($"{BaseUrl}/v0/search/persons", new JsonContent(new SearchParams { Keyword = keyword}), token);

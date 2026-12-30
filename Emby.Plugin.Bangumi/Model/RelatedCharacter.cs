@@ -60,12 +60,13 @@ public class RelatedCharacter
         {
             var info = new PersonInfo
             {
-                Name = actor.Name,
-                Role = DisplayName,
+                Name = DisplayName,
+                Role = actor.Name,
                 ImageUrl = DefaultImage,
                 Type = PersonEntityType.Actor
             };
             info.ProviderIds.Add(Constants.ProviderName, $"{actor.Id}");
+            info.ProviderIds.Add(Constants.CharacterProviderName, $"{Id}");
             return info;
         });
     }

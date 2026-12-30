@@ -38,13 +38,18 @@ public class PersonImageProvider(BangumiApi api) : IDynamicImageProvider, IHasOr
             return new DynamicImageResponse();
 
         var item = itemResult.BaseItem;
-        if (item is null || !int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
+        if (item is null)
             return new DynamicImageResponse();
 
         string? imageUrl;
         try
         {
-            imageUrl = ImageUrlRewriter.Rewrite(await api.GetPersonImage(id, "large", cancellationToken));
+            if (int.TryParse(item.GetProviderId(Constants.CharacterProviderName), out var characterId))
+                imageUrl = ImageUrlRewriter.Rewrite(await api.GetCharacterImage(characterId, cancellationToken));
+            else if (int.TryParse(item.GetProviderId(Constants.ProviderName), out var id))
+                imageUrl = ImageUrlRewriter.Rewrite(await api.GetPersonImage(id, "large", cancellationToken));
+            else
+                return new DynamicImageResponse();
         }
         catch
         {
